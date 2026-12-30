@@ -3,6 +3,7 @@
   const E=window.ethers, $=id=>document.getElementById(id);
   const interfaces=Object.fromEntries(Object.entries(window.MineWeaveMarketViews).map(([name,abi])=>[name,new E.Interface(abi)]));
   const zero=E.ZeroAddress;
+  const tr=(zh,en)=>document.documentElement.lang==='en'?en:zh;
   const tokens=window.MineWeaveBusinessOperations.fixed;
   const symbolOf=address=>Object.keys(tokens).find(key=>tokens[key][0].toLowerCase()===address.toLowerCase());
   const amount=(value,symbol)=>E.formatUnits(value,tokens[symbol][1]).replace(/\.0$/,'')+' '+symbol;
@@ -41,7 +42,7 @@
     $('feed-status').textContent='正在读取链上记录…';$('feed-rows').replaceChildren();
     $('feed-pages').hidden=true;$('feed-token').hidden=!['asksH','bidsH','trades'].includes(mode);
     try{
-      const reader=await window.MineWeaveRead.blockReader(run.signal);
+      const reader=await window.MineWeaveRead.blockReader(run.signal,{batch:true});
       const code=await reader.call('eth_getCode',[market.address]);
       if(code==='0x'||E.keccak256(code).toLowerCase()!==market.runtimeHash.toLowerCase())throw Error();
       const call=async(iface,key,args=[])=>{
@@ -74,12 +75,26 @@
         const tokenOffer=['fabOffer','fmmOffer','bemOffer'].includes(mode);
         const [iface,counter,method]=tokenOffer?['loan','nextOffer','offer']:lookups[mode];
         const count=await call(iface,counter),includedZero=mode==='inventory',floor=includedZero?0n:1n;
+        let balance,bridge;
+        if(includedZero&&account){
+          try{balance=await call('hash','balanceOf',[account]);}catch{unread++;}
+        }
+        if(includedZero&&context.selected==='hash.redeemShares'){
+          const ref=manifest.families[family].contracts.bridge;
+          const code=await reader.call('eth_getCode',[ref.address]);
+          if(code==='0x'||E.keccak256(code).toLowerCase()!==ref.runtimeHash.toLowerCase())throw Error();
+          bridge=ref.address;
+        }
         const end=count-1n,first=stack.length?start:end,ids=[];
         for(let id=first;id>=floor&&ids.length<8;id--)ids.push(id);
         const rows=await Promise.allSettled(ids.map(async id=>{
           const value=await call(iface,method,[id]);
           let available=null;
           if(mode==='asks'&&!value.cancelled)available=await call(iface,'orderAvailable',[id]);
+          if(bridge&&value.active&&!value.quarantined&&!value.writtenOff&&value.collection.toLowerCase()===bridge.toLowerCase()){
+            const data=interfaces.bridge.encodeFunctionData('positionTerms',[value.tokenId]);
+            available=interfaces.bridge.decodeFunctionResult('positionTerms',await reader.call('eth_call',[{to:bridge,data}]));
+          }
           if(['fabLoan','fmmLoan','bemLoan'].includes(mode)&&value.status===3n&&value.borrower.toLowerCase()===account?.toLowerCase())available=await call(iface,'collateralNow',[id]);
           return {id,row:value,available};
         }));
@@ -98,7 +113,14 @@
           else if(mode==='inventory'&&row.active&&!row.quarantined&&!row.writtenOff){
             const isShare=String(row.collection).toLowerCase()===String(manifest.families[family].contracts.bridge?.address || '').toLowerCase();
             const action=isShare?'hash.redeemShares':'hash.redeem';
-            if(context.selected===action)add((isShare?'份额库存 #':'整机 #')+row.tokenId,'库存算力 '+h(row.power),action,{id,...(isShare?{quantity:1}:{})});
+            if(context.selected!==action)continue;
+            if(!isShare&&row.collection.toLowerCase()!==window.MineWeaveBusinessOperations.collections[family].toLowerCase())continue;
+            const cost=isShare?available.unitPower:row.power;
+            if(!cost||isShare&&!available.quantity)continue;
+            const restriction=!account?tr('连接钱包核对余额','Connect to verify balance'):
+              balance==null?tr('余额待核对','Check balance'):balance<cost?tr('算力不足','Insufficient balance'):'';
+            const title=isShare?tr('份额系列 #','Series #')+available.series+' × '+available.quantity:tr('整机 #','Miner #')+row.tokenId;
+            add(title,(isShare?tr('每份需 ','Per share '):tr('需支付 ','Required '))+h(cost)+(restriction?' · '+restriction:''),restriction?null:action,{id,...(isShare?{quantity:1}:{})});
           }else if((mode.endsWith('Loan')||mode.endsWith('Offer'))&&row.status===1n&&row.terms.offerExpiry>reader.timestamp){
             const s=symbolOf(row.terms.loanToken);
             if(s)add((mode.endsWith('Offer')?'出借 #':'借款 #')+id+' · '+amount(row.terms.principal,s),'到期 '+amount(row.terms.repayment,s)+' · '+(row.terms.duration/86400n)+' 天',

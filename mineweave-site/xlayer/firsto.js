@@ -84,7 +84,12 @@
     return body.scrollTop+body.clientHeight+500>=body.scrollHeight;
   }
   function continueLoading(run){
-    if(current(run)&&!run.loading&&!run.failed&&!run.done&&nearEnd())void loadMore(run);
+    if(current(run)&&!run.local&&!run.loading&&!run.failed&&!run.done&&nearEnd()){
+      if(run.finder?.filtered()&&run.count){
+        const retry=dialog.querySelector('[data-firsto-retry]');retry.textContent='加载更多';retry.hidden=false;return;
+      }
+      void loadMore(run);
+    }
   }
   function open(next){
     view=next;
@@ -92,32 +97,37 @@
       dialog=document.createElement('dialog');dialog.className='xl-dialog xl-firsto';dialog.setAttribute('aria-labelledby','firsto-title');
       const head=node('div');head.className='dialog-top';const title=node('h2','选择拼单矿机');title.id='firsto-title';
       const actions=node('div');actions.className='actions firsto-heading-actions';
-      const refresh=buttons('刷新',()=>reset(true)),x=buttons('关闭',close);x.setAttribute('aria-label','关闭矿机来源');actions.append(refresh,x);head.append(title,actions);
+      const refresh=buttons('刷新',()=>reset(true,!!browse?.local)),x=buttons('关闭',close);x.setAttribute('aria-label','关闭矿机来源');actions.append(refresh,x);head.append(title,actions);
       const body=node('div');body.className='xl-dialog-scroll';
-      const tabs=node('div');tabs.className='actions firsto-source-tabs';tabs.append(buttons('Firsto 市场',()=>reset(true),true),buttons('本站整机',()=>{close();view.native();}));
+      const tabs=node('div');tabs.className='actions firsto-source-tabs';tabs.append(buttons('Firsto 市场',()=>reset(true),true),buttons('本站整机',()=>reset(true,true)),buttons('输入本站订单编号',()=>{close();view.native();}));
       const status=node('p');status.dataset.firstoStatus='';status.setAttribute('role','status');
       const list=node('div');list.className='firsto-miners';list.dataset.firstoList='';
       const more=node('div');more.className='firsto-more';more.dataset.firstoMore='';
       const progress=node('p');progress.dataset.firstoProgress='';progress.setAttribute('role','status');
-      const retry=buttons('重新加载',()=>{if(browse){browse.failed=false;void loadMore(browse);}});retry.dataset.firstoRetry='';retry.hidden=true;
+      const retry=buttons('重新加载',()=>{if(browse){browse.failed=false;void (browse.local?loadLocal(browse):loadMore(browse));}});retry.dataset.firstoRetry='';retry.hidden=true;
       more.append(progress,retry);body.append(tabs,status,list,more);dialog.append(head,body);document.body.append(dialog);
       body.addEventListener('scroll',()=>{if(browse)continueLoading(browse);},{passive:true});
       dialog.addEventListener('close',()=>{if(!dialog.open)stop();});
     }
-    if(!dialog.open)dialog.showModal();reset();
+    if(!dialog.open)dialog.showModal();reset(false,root.MineWeaveDiscover?.linkedSource(view.family)==='local');
   }
-  function reset(fresh=false){
-    stop();if(fresh)clearCache(view.family);
+  function reset(fresh=false,local=false){
+    stop();if(fresh&&!local)clearCache(view.family);
     const run=browse={family:view.family,manifest:view.manifest,job:new AbortController(),pages:new Map(),viewId:'',page:0,cursor:0,count:0,seen:new Set(),loading:false,failed:false,done:false,firstItems:[]};
-    dialog.querySelector('[data-firsto-list]').replaceChildren();dialog.querySelector('.xl-dialog-scroll').scrollTop=0;
+    const list=dialog.querySelector('[data-firsto-list]');list.replaceChildren();dialog.querySelector('.xl-dialog-scroll').scrollTop=0;
+    run.local=local;run.finder=root.MineWeaveDiscover?.xlayer(list,run.family);
+    [...dialog.querySelectorAll('.firsto-source-tabs button')].slice(0,2).forEach((b,i)=>{
+      const chosen=local?i===1:i===0;b.className='btn '+(chosen?'primary':'secondary');b.setAttribute('aria-pressed',String(chosen));
+    });
     dialog.querySelector('[data-firsto-progress]').textContent='';dialog.querySelector('[data-firsto-retry]').hidden=true;
     dialog.querySelector('[data-firsto-more]').setAttribute('aria-busy','false');
+    if(local){void loadLocal(run);return;}
     message('正在读取 Firsto 的 '+(run.family==='fab'?'FAB 矿机':'RIG 凭证')+'…');
     const saved=snapshots.get(run.family),ref=run.manifest?.families?.[run.family];
     if(saved&&Date.now()-saved.at<CACHE_MS&&referenceKey(saved.ref)===referenceKey(ref)&&saved.items.every(item=>Number(item.n.ask.expiry)>Date.now()/1000+60)){
       run.page=1;run.data=saved.data;run.viewId=saved.data.viewId;run.cursor=saved.cursor;run.registry=ref;
       run.pages.set(1,Promise.resolve(saved.data));run.done=run.cursor>=saved.data.rows.length&&saved.data.totalPages<=1;
-      for(const item of saved.items)append(run,item.row,item.n,item.live);
+      for(const item of saved.items)append(run,item.row,item.n,item.live,item.power);
     }
     if(typeof IntersectionObserver==='function'){
       run.observer=new IntersectionObserver(entries=>{if(entries.some(e=>e.isIntersecting))continueLoading(run);},{root:dialog.querySelector('.xl-dialog-scroll'),rootMargin:'500px 0px'});
@@ -159,18 +169,93 @@
     ensure(response.ok,'矿机来源读取暂未完成，请重新加载。');const data=await response.json();ensure(data.chainId===196,'请选择 X Layer 矿机来源。');
     run.registry=data.families?.[run.family];return run.registry;
   }
-  function append(run,row,n,live){
+  // The deposit adapter reports unboosted, transferable whole units. Missing
+  // data has no bearing on the original listing admission checks.
+  async function readPower(run,reader,ref,id){
+    try{
+      const source=ref.contracts[run.family==='fab'?'adapter':'hashSource'];
+      if(!source?.runtimeHash||!ref.contracts.hashpool?.runtimeHash)return null;
+      const code=await reader.call('eth_getCode',[source.address]);
+      if(!F.same(E.keccak256(code),source.runtimeHash))return null;
+      const abi=new E.Interface(root.MineWeaveBusinessAbi.FabHashrateSource);
+      const data=abi.encodeFunctionData('inspect',[F.config[run.family],id]);
+      const raw=await reader.call('eth_call',[{to:source.address,data}]);
+      const [power,valid,revoked]=abi.decodeFunctionResult('inspect',raw);
+      return valid&&!revoked&&power>0n?power:null;
+    }catch{return null;}
+  }
+  // Use the same block-pinned reader, listing view and campaign fee as the
+  // market desk and campaign.create. A failed read never means sold out.
+  async function loadLocal(run){
+    if(!current(run)||run.loading)return;run.loading=true;
+    const retry=dialog.querySelector('[data-firsto-retry]'),more=dialog.querySelector('[data-firsto-more]');
+    retry.hidden=true;more.setAttribute('aria-busy','true');message('整机挂单读取中…');
+    try{
+      const [reader,ref]=await Promise.all([chainReader(run),registry(run)]);
+      const {whole,campaigns}=ref?.contracts||{};
+      ensure(whole?.runtimeHash&&campaigns?.runtimeHash,'本站整机暂未开放');
+      await Promise.all([whole,campaigns].map(async market=>{
+        const code=await reader.call('eth_getCode',[market.address]);
+        ensure(code!=='0x'&&F.same(E.keccak256(code),market.runtimeHash),'矿机来源需要重新核验。');
+      }));
+      const abi=new E.Interface([...root.MineWeaveMarketViews.whole,'function feeBps() view returns (uint256)']);
+      const read=async (market,key,args=[])=>{
+        const raw=await reader.call('eth_call',[{to:market.address,data:abi.encodeFunctionData(key,args)}]);
+        return abi.decodeFunctionResult(key,raw);
+      };
+      const [[count],[fee]]=await Promise.all([read(whole,'nextListing'),read(campaigns,'feeBps')]);
+      ensure(fee<=10000n,'矿机来源需要重新核验。');
+      const ids=[];let next=run.before??count;
+      while(next>1n&&ids.length<12)ids.push(--next);
+      const batch=await Promise.allSettled(ids.map(async id=>{
+        const q=await read(whole,'listingView',[id]);
+        return {q,power:q.valid&&F.same(q.collection,F.config[run.family])?await readPower(run,reader,ref,q.tokenId):null};
+      }));
+      if(!current(run))return;
+      for(const [i,entry] of batch.entries()){
+        if(entry.status==='rejected'){run.partial=true;continue;}
+        const {q,power}=entry.value;
+        if(!q.valid||q.price<=0n||!F.same(q.collection,F.config[run.family]))continue;
+        const id=ids[i],platformFee=q.price*fee/10000n,target=q.price+platformFee;
+        const card=node('article');card.className='card firsto-miner';
+        const source=node('span','本站整机');source.className='tag';
+        const name=node('h3',run.family.toUpperCase()+' #'+q.tokenId);
+        const price=node('strong',E.formatEther(target)+' OKB');price.className='firsto-price';
+        const select=buttons('选这台发起拼单',()=>{
+          if(!current(run))return;
+          close();view.native({id:String(id),parts:10,days:7});
+        },true);
+        card.append(source,name,price,node('p','本批已含拼单服务费'),select);
+        dialog.querySelector('[data-firsto-list]').append(card);
+        run.finder?.add(card,{collection:q.collection,tokenId:q.tokenId,principal:q.price,platformFee,target,block:reader.block,power},'local',F.config);
+        run.count++;
+      }
+      run.before=next;retry.hidden=next<=1n;retry.textContent='查看更早的整机';
+      if(!run.partial&&next<=1n)run.finder?.complete('local');
+      message(run.partial?'部分挂单未能核验，请刷新重试。':run.count?'请选择整机挂单':'本批暂无有效整机挂单');
+    }catch(error){
+      if(current(run)){message('部分挂单未能核验，请刷新重试。');retry.textContent='重新读取整机挂单';retry.hidden=false;}
+    }finally{
+      run.loading=false;if(current(run))more.setAttribute('aria-busy','false');
+    }
+  }
+  function append(run,row,n,live,power){
     const key=n.ask.collection.toLowerCase()+':'+n.ask.tokenId;if(run.seen.has(key))return;run.seen.add(key);
     const card=node('article');card.className='card firsto-miner';card.dataset.firstoMiner=key;
     const name=node('h3',(run.family==='fab'?'FAB 矿机':'RIG 凭证')+' #'+n.ask.tokenId),source=node('span','Firsto');source.className='tag';
     const price=node('strong',E.formatEther(n.target)+' OKB');price.className='firsto-price';
     const label=node('p','募集总额 · 已含 Firsto 手续费与 1% 拼单成功服务费');
     const expiry=node('p','卖单有效至 '+new Date(Number(n.ask.expiry)*1000).toLocaleDateString('zh-CN'));
-    const select=buttons(live?'选这台发起拼单':'拼单合约待启用',()=>{if(!current(run))return;close();view.choose({id:n.ask.tokenId,askHash:n.key,parts:10,initial:1,days:7});},true);select.disabled=!live;
+    const select=buttons(live?'选这台发起拼单':'拼单合约待启用',()=>{
+      if(!current(run))return;
+      if(Number(n.ask.expiry)<=Date.now()/1000+60){message('报价已过期，请刷新');select.disabled=true;return;}
+      close();view.choose({id:n.ask.tokenId,askHash:n.key,parts:10,initial:1,days:7});
+    },true);select.disabled=!live;
     card.append(source,name,price,label);if(row.mining?.weight)card.append(node('p','当前算力 '+row.mining.weight));card.append(expiry,select);
     dialog.querySelector('[data-firsto-list]').append(card);run.count++;message('已加载 '+run.count+' 台可拼矿机'+(live?'':'，完成合约部署后开放发起。'));
+    run.finder?.add(card,{...n,power,block:run.reader?.block},'firsto',F.config);
     if(run.page===1&&run.cursor===0){
-      run.firstItems.push({row,n,live});
+      run.firstItems.push({row,n,live,power});
       snapshots.set(run.family,{at:Date.now(),data:run.data,ref:run.registry,cursor:run.data.rows.indexOf(row)+1,items:run.firstItems.slice()});
     }
   }
@@ -178,7 +263,7 @@
     if(!current(run)||run.loading||run.done)return;run.loading=true;
     const progress=dialog.querySelector('[data-firsto-progress]'),retry=dialog.querySelector('[data-firsto-retry]');
     progress.parentElement.setAttribute('aria-busy','true');
-    progress.textContent=run.count?'正在加载更多…':'';retry.hidden=true;
+    progress.textContent=run.count?'正在加载更多…':'';retry.hidden=true;retry.textContent='重新加载';
     try{
       const nextPage=!run.page||run.cursor>=run.data.rows.length;
       const [data,reader,ref]=await Promise.all([nextPage?catalogue(run,run.page+1):run.data,chainReader(run),registry(run)]);if(!current(run))return;
@@ -191,14 +276,16 @@
           const index=assigned++,row=batch[index];let n;
           try{n=F.normalize(row.bestAsk?.execution,run.family,reader.timestamp);await F.verify(n,reader,ref.contracts.adapter.address);}
           catch(error){n=null;if(error.readUnavailable)readFailure=error;}
-          if(!current(run))return;results[index]={row,n};
-          while(results[rendered]){const item=results[rendered++];if(item.n)append(run,item.row,item.n,live);}
+          const power=n?await readPower(run,reader,ref,n.ask.tokenId):null;
+          if(!current(run))return;results[index]={row,n,power};
+          while(results[rendered]){const item=results[rendered++];if(item.n)append(run,item.row,item.n,live,item.power);}
         }
       }
       await Promise.all(Array.from({length:Math.min(3,batch.length)},()=>worker()));if(!current(run))return;
       if(readFailure){snapshots.delete(run.family);throw readFailure;}
       if(run.page===1&&run.cursor===0&&run.firstItems.length)snapshots.set(run.family,{at:Date.now(),data,ref,cursor:batch.length,items:run.firstItems.slice()});
       run.cursor+=batch.length;run.done=run.cursor>=data.rows.length&&run.page>=data.totalPages;
+      if(run.done)run.finder?.complete('firsto');
       if(!run.count)message(run.done?'Firsto 暂无本系列可拼矿机。':'正在继续查找可拼矿机…');
       progress.textContent=run.done&&run.count?'已经到底了':'';
       if(!run.done&&run.cursor+12>=data.rows.length)void catalogue(run,run.page+1).catch(()=>{});

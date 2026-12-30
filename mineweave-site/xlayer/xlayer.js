@@ -151,7 +151,7 @@
       }
     }
     return {block:BigInt(anchor.number).toString(),hash:anchor.hash,timestamp:Number(BigInt(anchor.timestamp)),call(method,params,atBlock=true){
-      if(!['eth_call','eth_getCode','eth_getBalance','eth_getStorageAt','eth_gasPrice','eth_estimateGas','eth_getBlockByNumber','eth_blockNumber','eth_getTransactionByHash','eth_getTransactionReceipt','eth_getTransactionCount'].includes(method))return Promise.reject(Error('READ_ONLY_RPC'));
+      if(!['eth_call','eth_getLogs','eth_getCode','eth_getBalance','eth_getStorageAt','eth_gasPrice','eth_estimateGas','eth_getBlockByNumber','eth_blockNumber','eth_getTransactionByHash','eth_getTransactionReceipt','eth_getTransactionCount'].includes(method))return Promise.reject(Error('READ_ONLY_RPC'));
       signal.throwIfAborted();return new Promise((resolve,reject)=>{queue.push({method,params:atBlock?[...params,anchor.number]:params,resolve,reject});if(timer==null)timer=setTimeout(flush,0);});
     }};
   }
