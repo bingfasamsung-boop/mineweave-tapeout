@@ -1,4 +1,4 @@
-name: Publish judge demo
+name: Publish MineWeave product demo
 on:
   push:
     branches: [main]
