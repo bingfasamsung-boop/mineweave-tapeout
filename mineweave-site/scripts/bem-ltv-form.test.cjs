@@ -49,7 +49,9 @@ test('dispose removes listeners and prevents any queued quote activity',async()=
 test('reviewed transform changes only BEM form hooks and preserves original signing code',()=>{
  const before=read('hashpool-next-ui.js'),after=T.transformUI(before),tail=s=>{const start=s.indexOf('  async function sign('),end=s.indexOf('  async function verify(');assert(start>=0&&end>start);return s.slice(start,end);};
  new vm.Script(after);assert.equal(tail(after),tail(before));assert.throws(()=>T.transformUI(after),/BEM_LTV_ANCHOR_CHANGED/);
- assert.equal(fs.readFileSync(path.join(__dirname,'../dist/miners/hashpool-next-ui.js'),'utf8'),after);
+ const shipped=fs.readFileSync(path.join(__dirname,'../dist/miners/hashpool-next-ui.js'),'utf8');
+ assert.equal(tail(shipped),tail(before));
+ assert.equal(shipped,require('./market-tools.cjs')('hashpool-next-ui.js',after,(text,a,b)=>text.replace(a,b)));
  assert(after.includes("if(editor?.action==='requestLoan'&&form.elements.collateral.value==='BEM')"));
  for(const name of ['bem-ltv-form.js','bem-ltv-read.js'])assert.doesNotMatch(fs.readFileSync(path.join(__dirname,'../overlays/bem-ltv-v1',name),'utf8'),/eth_send|eth_sign|personal_sign|wallet_|ethereum|BrowserProvider|localStorage|sessionStorage|\.submit\(|requestSubmit/);
 });
