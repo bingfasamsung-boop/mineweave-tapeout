@@ -2,6 +2,13 @@
 
 // The deployed v134 snapshot remains immutable. Scope changes to the standalone customer app.
 module.exports = function customerReads(app, once) {
+  const recovery = require('node:fs').readFileSync(require('node:path').join(__dirname, 'official-recovery.js'), 'utf8').replace(/\r\n/g,'\n');
+  app = once(app, 'async function continueOfficial(panel){', recovery + '\nasync function continueOfficial(panel){');
+  app = once(app, "const source=await api('/api/live?chain=56&cursor='+encodeURIComponent(panel.source.session));if(!officialCurrent(panel))return;",
+    'const source=await mwNextOfficial(panel);if(!officialCurrent(panel)||!source)return;');
+  app = once(app, 'if(previous?.source){panel.source=previous.source;', 'if(previous?.source){panel.localRecovery=previous.localRecovery;panel.source=previous.source;');
+  app = once(app, "const progress=V.officialProgress(source,panel.error);", "const progress=V.officialProgress(source&&panel.paused?{...source,paused:true}:source,panel.error);");
+  app = once(app, 'entry.node.innerHTML=V.officialCard(o,ctx);', "entry.node.innerHTML=V.officialCard(o,ctx);if(!o.queued&&o.eligible===null&&o.reason==='链上矿机与挂牌资料不符，暂不可选'){const tag=entry.node.querySelector('.official-head .tag');if(tag)tag.textContent='资料不符，暂不可选';}");
   app = once(app, 'async function api(url,options){', `const pendingCatalogReads=new Map();
 function catalogRead(url){
   const pending=pendingCatalogReads.get(url);
@@ -15,6 +22,17 @@ async function api(url,options){`);
  let response;
  try{response=await fetch(address,request);}
  catch(error){if(!isGet||request?.signal?.aborted)throw error;return fetch(address,request);}
+ // Keep the same cursor. Never restart a scan, signing check or payment.
+ const catalog=isGet&&['/api/live','/api/firsto/catalog','/api/firsto/catalog-preview'].includes(url.split('?')[0])&&!url.includes('reset=');
+ if(catalog)for(let attempt=0;attempt<2&&[502,503,504].includes(response.status);attempt++){
+   const retry=response.headers.get('retry-after');
+   const delay=retry==null?750*2**attempt:/^\\d+$/.test(retry)?Number(retry)*1000:Date.parse(retry)-Date.now();
+   if(!Number.isFinite(delay)||delay>5000||request?.signal?.aborted||globalThis.document?.hidden)return response;
+   await new Promise(resolve=>setTimeout(resolve,Math.max(250,delay)+Math.random()*200));
+   request?.signal?.throwIfAborted();
+   if(globalThis.document?.hidden)return response;
+   response=await fetch(address,request);
+ }
  if(!isGet||response.status!==429)return response;
  const retryAfter=response.headers.get('retry-after');
  const seconds=retryAfter==null?0.8:/^\\d+$/.test(retryAfter)?Number(retryAfter):(Date.parse(retryAfter)-Date.now())/1000;
