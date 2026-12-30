@@ -124,11 +124,17 @@ app = once(app, "$('#brand-name').textContent=chain===196?'TapeFlow X':'TapeFlow
 app = once(app, '请在钱包内置浏览器打开 TapeFlow 官方页面', '请在钱包内置浏览器打开 MineWeave 官方页面');
 app = require('../overrides/customer-reads.cjs')(app, once);
 app = xlayer.integrateApp(app, once);
-write('mainnet-app.js', app);
+const discover = require('./discover.cjs');
+write('mainnet-app.js', discover('mainnet-app.js', require('./owner-bsc.cjs')(app)));
+for (const name of ['firsto-ui.js','campaign-start.js','hashpool-spot-ui.js','hashpool-next-ui.js']) {
+  const text = fs.readFileSync(path.join(output,'miners',name),'utf8');
+  write(name,name.startsWith('hashpool-') ? require('./market-tools.cjs')(name,text,once) : discover(name,text));
+}
 
 write('hashrate-labels.js',fs.readFileSync(path.join(root,'overrides/hashrate-labels.js'),'utf8'));
 write('hashrate-labels.css',fs.readFileSync(path.join(root,'overrides/hashrate-labels.css'),'utf8'));
-const languages={...require('../overrides/language-en.json'),...require('../overrides/language-copy.json')};
+const languages={...require('../overrides/language-en.json'),...require('../overrides/language-copy.json'),...discover.labels,
+  '订单、余额与库存并行读取中；未读取的数据不显示为零。':'Checking orders, balances and inventory. Pending values stay blank.'};
 const languageCode=fs.readFileSync(path.join(root,'overrides/language-runtime.js'),'utf8');
 assert.equal(languageCode.split('/* MINEWEAVE_ENGLISH */').length,2,'LANGUAGE_DICTIONARY_ANCHOR');
 write('first-paint.js',languageCode.replace('/* MINEWEAVE_ENGLISH */',JSON.stringify(languages))+'\n'+read('first-paint.js'));
@@ -138,6 +144,12 @@ html=once(html,labelsAnchor,'<script src="/miners/hashrate-labels.js?release=pen
 html=once(html,'</head>','<link rel="stylesheet" href="/miners/hashrate-labels.css?release=pending"></head>');
 html=once(html,'</head>','<link rel="stylesheet" href="/miners/language.css?release=pending"></head>');
 
+for(const name of ['owner-bsc.js','market-tools.js','discover.js','daily.js','discover.css','daily.css']){
+  write(name,fs.readFileSync(path.join(root,'overrides',name),'utf8'));
+  const script=name.endsWith('.js'), end=script?'</body>':'</head>';
+  const tag=script?'<script src="/miners/'+name+'?release=pending" defer></script>':'<link rel="stylesheet" href="/miners/'+name+'?release=pending">';
+  html=once(html,end,tag+end);
+}
 // Fingerprints follow output bytes, including transformed runtime adapters.
 const startup = require('./startup-assets.cjs')(html, name => fs.readFileSync(path.join(output,'miners',name),'utf8'), write);
 html = startup.html;

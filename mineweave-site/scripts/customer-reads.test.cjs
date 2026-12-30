@@ -27,6 +27,22 @@ function fixture(answers) {
 const ok = () => Response.json({ok:true});
 const busy = (delay = '1') => new Response('busy', {status:429,headers:{'Retry-After':delay}});
 
+test('temporary catalog outage repeats only the same read cursor and caps attempts',async()=>{
+  const fail=()=>new Response('unavailable',{status:503});
+  const f=fixture([fail(),fail(),ok()]),url='/api/live?chain=56&cursor=abc123';
+  assert.equal((await f.context.api(url)).ok,true);
+  assert.deepEqual(f.calls.map(c=>c[0]),Array(3).fill('/api/miner-coop'+url));
+  const capped=fixture([fail(),fail(),fail(),ok()]);
+  await assert.rejects(capped.context.api('/api/firsto/catalog?page=2'),e=>e.status===503);
+  assert.equal(capped.calls.length,3);
+});
+test('no replay of a write, an explicit reset, a signing check or a background catalog',async()=>{
+  for(const [url,method,hidden] of [['/api/live','POST'],['/api/live?reset=1'],['/api/prepare'],['/api/live','GET',true]]){
+    const f=fixture([new Response('offline',{status:503})]);f.context.document={hidden};
+    await assert.rejects(f.context.api(url,{method}),e=>e.status===503);assert.equal(f.calls.length,1);
+  }
+});
+
 test('concurrent public display metadata is shared only until completion; signing checks always read afresh', async () => {
   let complete;
   const f = fixture([new Promise(done => {complete=done;}), ok(), ok()]);

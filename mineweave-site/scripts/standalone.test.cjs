@@ -37,8 +37,8 @@ test('source is exact deployed v134; every business dependency is copied and ver
   assert.equal(m.sourceVersion, 134);
   assert.equal(m.sourceCommit, 'd372a5bcec614d0183d0ca9956a30ccfbb85fe91');
   assert.equal(m.sourceFileCount, 82);
-  assert.equal(m.copiedBusinessFilesUnchanged, 70);
-  assert.deepEqual(m.transformed, ['browser-boundary.js', 'conversion-read-rpc.js', 'first-paint.js', 'hashpool-next-ui.js', 'index.html', 'mainnet-app.js', 'mainnet-core.js', 'p2p-read-provider.js', 'release-client.js', 'spot-read-provider.js', 'wallet-guide.js', 'workspace-layout.css']);
+  assert.equal(m.copiedBusinessFilesUnchanged, 67);
+  assert.deepEqual(m.transformed, ['browser-boundary.js', 'campaign-start.js', 'conversion-read-rpc.js', 'first-paint.js', 'firsto-ui.js', 'hashpool-next-ui.js', 'hashpool-spot-ui.js', 'index.html', 'mainnet-app.js', 'mainnet-core.js', 'p2p-read-provider.js', 'release-client.js', 'spot-read-provider.js', 'wallet-guide.js', 'workspace-layout.css']);
   const overlayRoot = path.join(root, 'overlays/bem-ltv-v1');
   const overlay = JSON.parse(fs.readFileSync(path.join(overlayRoot, 'manifest.json'), 'utf8'));
   for (const [name, row] of Object.entries(overlay.files)) {
@@ -93,6 +93,7 @@ test('all executable dependencies retain order and resolve locally with correct 
   const sourceHtml = fs.readFileSync(path.join(source, 'index.html'), 'utf8');
   const scripts = text => [...text.matchAll(/<script src="([^"?]+)(?:\?[^" ]+)?"/g)].map(x => x[1]);
   const expected = scripts(sourceHtml);
+  expected.push('/miners/owner-bsc.js','/miners/market-tools.js','/miners/discover.js','/miners/daily.js');
   expected.splice(expected.indexOf('/miners/hashpool-next-ui.js'), 0, '/miners/bem-ltv-read.js', '/miners/bem-ltv-form.js');
   expected.splice(expected.indexOf('/miners/ethers.js'),0,'/miners/hashrate-labels.js');
   const groups = manifest().enhancements.startupAssets;
@@ -107,7 +108,7 @@ test('all executable dependencies retain order and resolve locally with correct 
   const styles = [...html.matchAll(/<link rel="stylesheet" href="([^"?]+)(?:\?[^"]+)?">/g)].map(m => m[1]);
   assert.deepEqual(styles,['/miners/startup.css']);
   const expectedStyles = [...sourceHtml.matchAll(/<link rel="stylesheet" href="([^"?]+)(?:\?[^"]+)?">/g)].map(m => m[1])
-    .filter(name => !name.endsWith('/experience-activity.css')).concat('/miners/mobile-ticket-v1.css','/miners/hashrate-labels.css','/miners/language.css');
+    .filter(name => !name.endsWith('/experience-activity.css')).concat('/miners/mobile-ticket-v1.css','/miners/hashrate-labels.css','/miners/language.css','/miners/discover.css','/miners/daily.css');
   assert.deepEqual(styles.flatMap(expand), expectedStyles);
   for (const match of html.matchAll(/(?:src|href)="(\/[^"?#]*)(?:\?release=([^"&]+))?/g)) {
     const pathname = match[1];
@@ -234,7 +235,8 @@ test('customer app matches reviewed branding and read path changes', () => {
     assert.equal(text.split(from).length, 2);
     return text.replace(from, to);
   });
-  assert.equal(read('miners/mainnet-app.js'), withNetworks);
+  const owner = require('./owner-bsc.cjs')(withNetworks);
+  assert.equal(read('miners/mainnet-app.js'), require('./discover.cjs')('mainnet-app.js', owner));
   assert(read('miners/mainnet-app.js').includes('TapeFlow 成功拼单费'));
 });
 

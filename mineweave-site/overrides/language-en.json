@@ -1,4 +1,11 @@
 {
+  "部分矿机尚未核验，稍后可从这里继续。": "Some miners are still unverified. Resume here later.",
+  "资料不符，暂不可选": "Details differ · unavailable",
+  "链上矿机与挂牌资料不符，暂不可选": "The on-chain miner does not match the listing. Selection is disabled.",
+  "原挂单已下架或不再有效": "Listing removed or no longer valid",
+  "已完成本次只读核验": "Read-only verification complete",
+  "不符合本期准入条件": "Currently ineligible",
+  "核验暂未完成": "Verification incomplete",
   "拼好矿": "MineWeave",
   "按份持有，共享矿机实际产出": "Own shares. Share actual mining output.",
   "按份持有矿机": "Own a share of a miner",

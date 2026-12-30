@@ -19,6 +19,13 @@ function build(root, output, hash) {
   const version = relative => '?release=mwx-' + hash(fs.readFileSync(path.join(output,relative))).slice(0,12);
   for (const name of files) {
     let body = fs.readFileSync(path.join(source,name),'utf8');
+    if(['desks-view.js','workspace.js'].includes(name))body=require('./discover.cjs')('xlayer/'+name,body);
+    if(name==='business/business.js')body=require('./market-tools.cjs').business(body);
+    if(name==='workspace.js'){
+      for(const file of ['owner-x.js','market-tools.js','discover.js','daily.js']){
+        body+='\n;(function(){\n'+fs.readFileSync(path.join(root,'overrides',file),'utf8')+'\n}).call(globalThis);\n';
+      }
+    }
     if(name==='site.css')body+='\n'+fs.readFileSync(path.join(root,'overrides/language.css'),'utf8');
     fs.mkdirSync(path.dirname(path.join(destination, name)), {recursive:true});
     if (name === 'xlayer.js') body = body.replace("'/xlayer/assets.json'", "'/xlayer/assets.json" + version('xlayer/assets.json') + "'");

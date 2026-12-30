@@ -1,0 +1,50 @@
+.mw-discover,.mw-d-card{font-size:13px;line-height:1.45;color:var(--ink,#132e4e);font-variant-numeric:tabular-nums;min-width:0;overflow-wrap:anywhere;text-align:left}
+.mw-discover{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:10px 14px;padding:14px 16px;background:#f3f8ff;border:1px solid #dbe7f8;border-radius:16px;margin:14px 0}
+.mw-d-bar{grid-column:1/-1;display:grid;gap:10px;grid-template-columns:repeat(2,minmax(0,1fr))}
+.mw-d-advanced{min-width:0;margin:0;padding:0;background:none;border:none}
+.mw-d-advanced summary{cursor:pointer;color:#075bbe;font-size:13px;font-weight:650;padding:5px 0}
+.mw-d-advanced[open]{grid-column:1/-1}
+.mw-d-advanced[open]+.mw-d-watch{grid-column:1/-1}
+.mw-d-more{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:6px 0 10px}
+.mw-discover .mw-d-field{display:grid;min-width:0;gap:5px;margin:0;color:#425f83;font-size:12px;font-weight:600}
+.mw-discover .mw-d-field input,.mw-discover .mw-d-mode,.mw-d-tools .mw-d-btn,.mw-d-saved .mw-d-btn{box-sizing:border-box;display:block;min-width:0;max-width:100%;width:100%;padding:8px 10px;margin:0;height:auto;min-height:36px;border-radius:9px;background:#fff;color:#183e70;font:inherit;border:1px solid #cfddf0;box-shadow:none;letter-spacing:normal}
+.mw-discover .mw-d-field input{font-size:14px;font-weight:500;color:#112f53}
+.mw-d-tools{display:flex;align-items:center;flex-wrap:wrap;gap:6px}
+.mw-d-target{display:flex;gap:7px;align-items:end;margin:12px 0 5px}
+.mw-d-target .mw-d-field{flex:1}
+.mw-d-target .mw-d-field span{white-space:normal;line-height:1.25}
+.mw-discover .mw-d-target .mw-d-field input{min-height:38px}
+.mw-discover .mw-d-target .mw-d-btn{min-height:38px}
+.mw-d-tools .mw-d-btn,.mw-d-saved .mw-d-btn,.mw-discover .mw-d-mode{width:auto;cursor:pointer;font-size:12px;font-weight:600;white-space:normal;line-height:1.3}
+.mw-d-btn[aria-pressed="true"],.mw-d-btn:hover{color:#075bbe;background:#e3eeff;border-color:#91b6f4}
+.mw-d-tools .mw-d-btn:focus-visible,.mw-discover :focus-visible,.mw-d-card summary:focus-visible{outline:2px solid #146bfa;outline-offset:2px}
+.mw-d-line{display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin-top:5px;color:#536b89;line-height:1.45;font-size:12px}
+.mw-d-line strong,.mw-d-line b{color:#163e6a;font-weight:650;text-align:right;min-width:0;overflow-wrap:anywhere}
+.mw-d-watch,.mw-d-breakdown{margin:0;border:0;padding:0;min-width:0;background:none}
+.mw-d-watch summary,.mw-d-breakdown summary{color:#075bbe;cursor:pointer;font-size:13px;font-weight:650;white-space:normal;padding:5px 0}
+.mw-d-watch[open],.mw-discover>.mw-d-note,.mw-d-compare>.mw-d-note{grid-column:1/-1}
+.mw-d-compare{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:9px}
+.mw-d-saved{background:#fff;border-radius:12px;border:1px solid var(--line,#dfe8f5);padding:8px 12px 12px;min-width:0}
+.mw-d-note,.mw-d-card small,.mw-d-saved small,.mw-d-compare>.mw-d-note{font-size:12px;color:#506887;margin:0;line-height:1.5}
+.mw-d-note textarea{width:100%;height:96px}
+.mw-d-card{margin:6px 0 12px;padding:8px 0 0;border-top:1px solid #dfe8f5}
+.mw-d-card .mw-d-tools{margin-top:10px}
+.mw-d-card .mw-d-btn{flex:1;padding:7px 4px;font-size:12px;min-height:36px}
+.mw-d-btn[aria-pressed="true"]{background:#e3eeff;color:#124ba1}
+@media(max-width:650px){
+ .mw-discover{padding:10px;gap:6px;grid-template-columns:minmax(0,1fr)}
+ .mw-discover:has(.mw-d-advanced){grid-template-columns:repeat(2,minmax(0,1fr))}
+ .mw-d-advanced:has(+.mw-d-watch[open]){grid-column:1/-1}
+ .mw-d-advanced summary,.mw-d-watch summary{font-size:12px;line-height:1.35;padding:8px 0}
+ .mw-d-bar{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+ .mw-d-more{gap:6px;align-items:end}
+ .mw-d-more .mw-d-field span{line-height:1.2}
+ .mw-discover .mw-d-field input{font-size:16px}
+ .mw-d-tools .mw-d-btn,.mw-discover .mw-d-mode{min-height:40px}
+ .mw-discover .mw-d-mode{flex:1;min-width:110px}
+ .mainnet-ui .toolbar:has(.campaign-tabs){flex-wrap:wrap}
+ .mainnet-ui .toolbar .campaign-tabs{display:flex;flex:1 1 100%;flex-wrap:wrap}
+ .mainnet-ui .toolbar .campaign-tabs button{flex:1 1 auto;white-space:normal;min-height:40px;padding:8px 5px}
+ .xl-firsto .firsto-source-tabs{flex-wrap:wrap;gap:6px}
+ .xl-firsto .firsto-source-tabs .btn{flex:1 1 auto}
+}

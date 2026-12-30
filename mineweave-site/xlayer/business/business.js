@@ -11,11 +11,29 @@
   const loans=root.MineWeaveLoanOperations;
   for(const [key,v] of Object.entries(loans?.abi||{}))interfaces[key]=new E.Interface(v);
   for(const [key,v] of Object.entries(root.MineWeaveFirstoAbi||{}))interfaces[key]=new E.Interface(v);
+  // Additional getters and wallet-only payouts from the same reviewed artifacts.
+  for(const [key,methods] of Object.entries({
+    FabShareExchange:['function credit(address,address) view returns(uint256)','function withdrawCredit(address,address)'],
+    FabMinerShares:['function retryPayment(uint256,address)'],
+    MinerCampaignsV2:['function nativeCredit(address) view returns(uint256)','function withdrawCredit()']
+  }))interfaces[key]=new E.Interface([...root.MineWeaveBusinessAbi[key],...methods]);
   const names={whole:'NativeRigMarket',shares:'FabMinerShares',exchange:'FabShareExchange',campaigns:'MinerCampaignsV2',hashpool:'FabHashratePool',bridge:'LegacyShareBridge',spot:'FabHSpotMarket',adapter:'FabHashrateSource',lendingFab:'FabPolicyP2PLending',lendingFmm:'FabPolicyP2PLending',...loans?.names};
   names.hashSource='RigHashrateSource';
   names.lendingBem='FabPolicyP2PLending';
   names.firstoBook='XLayerFirstoOrderBook';names.firstoCampaigns='XLayerFirstoCampaigns';
   const rows=[...root.MineWeaveBusinessCatalog,...(root.MineWeaveLoanOperations?.rows||[]),...(root.MineWeaveFirsto?.rows||[])], byId=new Map(rows.map(row=>[row.id,row]));
+  const payouts={
+    'shares.withdraw':['exchange','领取份额交易款','Collect share proceeds','shares.bid','asset'],
+    'shares.retry':['shares','重试领取未到账收益','Retry unpaid share income','shares.claim','id'],
+    'campaign.withdraw':['campaigns','领取拼单待收款','Collect group buy credit'],
+    'firsto.withdraw':['firstoCampaigns','领取 Firsto 拼单待收款','Collect Firsto credit']
+  };
+  for(const [id,[target,zh,en,source,field]] of Object.entries(payouts)){
+    const tab=id.startsWith('shares.')?'shares':'campaigns';
+    const row={id,tab,title:root.document?.documentElement.lang==='en'?en:zh,required:target,families:['fab','rig'],
+      fields:source?byId.get(source).fields.filter(f=>f.key===field):[],notes:''};
+    rows.push(row);byId.set(id,row);
+  }
   const blank={version:1,chainId:196,families:{fab:{status:'pending',contracts:{}},rig:{status:'pending',contracts:{}}}};
   const storagePrefix='mineweave:196:operations:v1:';
   const equal=(a,b)=>String(a).toLowerCase()===String(b).toLowerCase();
@@ -173,7 +191,28 @@
         ensure(await read('adapter','eligible',[collection,tokenId]),'这台 RIG 凭证暂不符合交易条件，请核对持有人和收益权。');
       }
       const builder=id.startsWith('firsto.')?root.MineWeaveFirsto:/^(rights|hloan)\./.test(id)?loans:operations;
-      const plan=await builder.build({E,read,rawRead,contract,account,family,familyData,now,chainRead:readBlock},row,clean,anchor);
+      async function payout(){
+        const [target]=payouts[id],isSale=target==='exchange',isShare=target==='shares';
+        const unit=isSale?clean.asset:isShare?(family==='fab'?'FAB':'BEM'):'OKB';
+        const [asset,places]=operations.fixed[unit];
+        const query=isSale?[asset,account]:isShare?[BigInt(clean.id),account]:[account];
+        const amount=await read(target,isSale?'credit':isShare?'debt':'nativeCredit',query);
+        ensure(amount>0n,'当前没有待领取款项。');
+        const en=root.document?.documentElement.lang==='en';
+        const summary=[{label:en?'Credit':'可领取',value:E.formatUnits(amount,places)+' '+(unit==='BEM'?'X-BEM':unit)},{label:en?'Recipient':'收款地址',value:account}];
+        if(isShare)summary.unshift({label:en?'Series':'份额系列',value:clean.id});
+        return {target,method:isShare?'retryPayment':'withdrawCredit',args:isSale||isShare?query:[],value:0n,checks:[],summary};
+      }
+      const plan=Object.hasOwn(payouts,id)?await payout():await builder.build({E,read,rawRead,contract,account,family,familyData,now,chainRead:readBlock},row,clean,anchor);
+      if(id==='shares.redeem'){
+        const info=await read('shares','seriesInfo',[clean.id]);
+        ensure(info.total>0n&&await read('shares','balanceOf',[account,clean.id])===info.total,'集齐全部份额后可赎回整机。');
+      }
+      if(id==='hash.redeem'||id==='hash.redeemShares'){
+        const miner=await read('hashpool','miner',[clean.id]);
+        const power=id==='hash.redeem'?miner.power:(await read('bridge','positionTerms',[miner.tokenId])).unitPower*BigInt(clean.quantity);
+        ensure(power>0n&&await read('hashpool','balanceOf',[account])>=power,'本系列 H 余额不足，无法赎回。');
+      }
       const request=plan.vault ? await loans.resolveVault(plan,{E,read,rawRead,codeAt:a=>readBlock('eth_getCode',[a]),contract}) :
         {to:contract(plan.target),data:ifaceFor(plan.target).encodeFunctionData(plan.method,plan.args)};
       const mainTx={from:account,...request,value:E.toQuantity(plan.vault?0:plan.value)};

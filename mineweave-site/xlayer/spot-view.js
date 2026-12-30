@@ -19,7 +19,7 @@
     return cut?whole+'.'+cut:whole;
   };
   const node=(tag,text,cls)=>{const el=document.createElement(tag);if(cls)el.className=cls;if(text!=null)el.textContent=display(text);return el;};
-  const time=t=>new Date(Number(t)*1000).toLocaleTimeString();
+  const time=t=>window.MWSpot?.date(t)||new Date(Number(t)*1000).toLocaleString();
   const field=name=>host.querySelector('[data-xspot="'+name+'"]');
   const all=selector=>Array.from(host.querySelectorAll(selector));
   let context, key='', family='', walletAccount='', pair='', side='buy', mode='limit', tab='current', preset=0;
@@ -111,6 +111,10 @@
     let total='—';if(p&&q){const gross=q*p/UNIT,fee=gross/200n;total=short(buy?gross+fee:gross-fee,fixed[pair][1])+' '+unit;}field('total').textContent=total;
     const b=field('submit');b.textContent=display(reviewing?'正在核对…':!context.account?'连接钱包':buy?'确认买入 H':'确认卖出 H');
     b.disabled=reviewing||!!context.account&&!context.enabledActions.has('spot.'+side);b.classList.toggle('hs-sell',!buy);
+    const depth=snapshot?.[buy?'ask':'bid'];
+    window.MWSpot?.paint({host,side,pair,unit,decimals:fixed[pair][1],symbol:family==='fab'?'FAB-H':'X-BEM-H',
+      price:field('price'),quantity:field('quantity'),account:context.account,rows:depth?.rows,partial:!!depth?.next,
+      stale:!!readError,trades:snapshot?.trades?.rows,mode,stamp:snapshot?.timestamp});
   }
   function emptyBook(kind){
     if(!snapshot)return readError?'暂时无法读取':'正在读取…';
@@ -171,12 +175,14 @@
         const head=node('div');head.append(node('b',(r.bid?'买入':'卖出')+' H'),node('span',r.status===1n&&!live?'已过期':states[Number(r.status)]||''),node('small','#'+r.id+' · 我的挂单'));
         line.append(head,node('strong',short(r.quantity-r.filled,18)+' H 剩余'),
           node('p','已成交 '+short(r.filled,18)+' / '+short(r.quantity,18)+' H · 限价 '+short(r.price,fixed[s][1])+' '+label(s)));
-        if(r.status===1n&&context.enabledActions.has('spot.cancel')){const b=node('button','撤回未成交部分');b.type='button';b.disabled=reviewing;b.onclick=()=>review('spot.cancel',{id:String(r.id)});line.append(b);}
+        if(r.status===1n&&context.enabledActions.has('spot.cancel')){const b=node('button','撤回未成交部分');b.type='button';b.disabled=reviewing;b.dataset.mwCancel=String(r.id);b.onclick=()=>review('spot.cancel',{id:String(r.id)});line.append(b);}
       }where.append(line);
     }
     if(!where.childElementCount)where.append(node('div',tab!=='trades'&&!context.account?'连接钱包后查看自己的订单。':
       !group?(readError?'暂时无法读取':'正在读取…'):tab==='trades'?'暂无真实成交记录。':tab==='current'?'当前批次暂无未成交委托。':'当前批次暂无历史委托。','hs-orders-empty'));
     field('more').hidden=!group?.next;field('more').disabled=!!group?.loading;
+    window.MWSpot?.orders({host,where,account:context.account,scope:tab,partial:!!group?.next,symbol:family==='fab'?'FAB-H':'X-BEM-H',
+      rows:(snapshot?.owned?.rows||[]).map(r=>{const p=pairs[family].find(k=>fixed[k][0].toLowerCase()===r.asset.toLowerCase());return {...r,pair:p,decimals:fixed[p]?.[1]};})});
     const credit=field('credit');credit.replaceChildren();credit.hidden=!(accountState?.credit>0n);
     if(accountState?.credit>0n){
       const b=node('button','领取 '+short(accountState.credit,fixed[pair][1])+' '+label(pair));b.type='button';b.disabled=reviewing||!context.enabledActions.has('spot.withdraw');b.onclick=()=>review('spot.withdraw',{asset:pair});credit.append(b);

@@ -6,12 +6,15 @@
   "apiPrefix": "/api/miner-coop",
   "upstreamPrefix": "/miner-coop",
   "sourceFileCount": 82,
-  "copiedBusinessFilesUnchanged": 70,
+  "copiedBusinessFilesUnchanged": 67,
   "transformed": [
     "browser-boundary.js",
+    "campaign-start.js",
     "conversion-read-rpc.js",
     "first-paint.js",
+    "firsto-ui.js",
     "hashpool-next-ui.js",
+    "hashpool-spot-ui.js",
     "index.html",
     "mainnet-app.js",
     "mainnet-core.js",
@@ -75,7 +78,11 @@
       "startup-enhancements.js": [
         "wallet-guide.js",
         "campaign-daily.js",
-        "p2p-customer-polish.js"
+        "p2p-customer-polish.js",
+        "owner-bsc.js",
+        "market-tools.js",
+        "discover.js",
+        "daily.js"
       ],
       "startup.css": [
         "style.css",
@@ -102,7 +109,9 @@
         "first-paint.css",
         "mobile-ticket-v1.css",
         "hashrate-labels.css",
-        "language.css"
+        "language.css",
+        "discover.css",
+        "daily.css"
       ]
     },
     "languages": {
@@ -111,7 +120,7 @@
         "en"
       ],
       "storageKey": "mineweave.language",
-      "dictionaryEntries": 2879,
+      "dictionaryEntries": 2905,
       "presentationOnly": true
     },
     "bscReadRpc": {
@@ -148,7 +157,7 @@
       "bytes": 575
     },
     "index.html": {
-      "sha256": "c445b340ccfa809a5de34706ec43ac0c9c3a7ea2863e5cb032d86c53c45843c5",
+      "sha256": "e6797404a225be5464f19a4c0e957159f4b666d52693f0ef9ee73ebe69280fc7",
       "bytes": 17111
     },
     "miners/assets/tapeflow-mark.svg": {
@@ -188,8 +197,8 @@
       "bytes": 7038
     },
     "miners/campaign-start.js": {
-      "sha256": "b48e815a0197854db36b9b8dc7bb25e0b19bf46f53541f1e4b1179979714dfbb",
-      "bytes": 5259
+      "sha256": "e5fbd63a0c10b6b68aea68c858cc42ffe6ab07fee5e4666b638e1759c2a284dc",
+      "bytes": 5865
     },
     "miners/certificate.css": {
       "sha256": "b03a1c472a15bb7a37fef064d34ff8a9065d4e55cf353dd3e02f12252474af68",
@@ -202,6 +211,22 @@
     "miners/customer-flow.js": {
       "sha256": "787f5edb7e20f38ecd1dd35b7615d5481da24c6535495c966d8c27e6c24c7dda",
       "bytes": 4720
+    },
+    "miners/daily.css": {
+      "sha256": "fd712e71ee71690ff5130e548d40f0793d98bb5442fd1494d84917950086d1e5",
+      "bytes": 6825
+    },
+    "miners/daily.js": {
+      "sha256": "98a7919ca0879c4f017ebfc0c0f01b3bec0e752e46eba9ce10f873747d03b6c8",
+      "bytes": 24131
+    },
+    "miners/discover.css": {
+      "sha256": "00417ca21c28ffc30c4ace3e411536ef3a0a8b3e9bd68fe16e5ee92125696225",
+      "bytes": 4330
+    },
+    "miners/discover.js": {
+      "sha256": "0770e6f08104dd8a9d063d0afc246ed8ea9046c8c3f40e4097c0693b4582d54c",
+      "bytes": 30997
     },
     "miners/ethers.js": {
       "sha256": "fd66c04651929c6a37806a37e8217e6b6aac07c7e816ad478f52690b7429bc61",
@@ -216,16 +241,16 @@
       "bytes": 3403
     },
     "miners/first-paint.js": {
-      "sha256": "c562fdc42ec48a54031daa52818b988ac9c1eedcfd629ac92bd4afc1ba6b3af2",
-      "bytes": 131330
+      "sha256": "00e39626efeb5953281568c11238f925a04bb96dc4823d3fb82644c1fd79db84",
+      "bytes": 132993
     },
     "miners/firsto-core.js": {
       "sha256": "2fe25dc8cabc1e51bbaf2ce0b6bb14a986a5581a4a8d6cad735f088faf6b01d5",
       "bytes": 9834
     },
     "miners/firsto-ui.js": {
-      "sha256": "9c59df4d6ebdebaff1ec97b0c5c91e1d63d33d7982779a0722cadcbff170ed2e",
-      "bytes": 33832
+      "sha256": "31b392127eb73bf7b4b1d5d6a5617f54646c353f7b8a4896383fc14bd658e0e4",
+      "bytes": 34091
     },
     "miners/h-token-v1.webp": {
       "sha256": "246f096e7e36401c48ea049de1ca058178dffd0e6c09acc26f45e800ae949cd2",
@@ -268,8 +293,8 @@
       "bytes": 14291
     },
     "miners/hashpool-next-ui.js": {
-      "sha256": "7aa1b6e844db42dbe63d6aaf5477c09b05c62789af672f58ccde6c1e5a515f04",
-      "bytes": 62680
+      "sha256": "946f62059424e326b81f34464f153368d6f7dc45caf8befe8d1c8151894615d8",
+      "bytes": 62880
     },
     "miners/hashpool-owned-picker.css": {
       "sha256": "37721f51cb5c019895e57be3b68703b825263856ec48d9338ef529201d043442",
@@ -304,8 +329,8 @@
       "bytes": 24005
     },
     "miners/hashpool-spot-ui.js": {
-      "sha256": "e0dcdc5e761ad766db22ceb28b9794ef1ee2a98557451a5549e2ab6c2726758b",
-      "bytes": 45261
+      "sha256": "391c8502107e8cd18ca61b65f028f091b6a57895123ab429f865e559b27df0be",
+      "bytes": 45895
     },
     "miners/hashpool-spot.css": {
       "sha256": "b4b6777c263672414ef905b611067a2abb3e92573eea67d100131652ea0adf3c",
@@ -344,7 +369,7 @@
       "bytes": 1656
     },
     "miners/index.html": {
-      "sha256": "c445b340ccfa809a5de34706ec43ac0c9c3a7ea2863e5cb032d86c53c45843c5",
+      "sha256": "e6797404a225be5464f19a4c0e957159f4b666d52693f0ef9ee73ebe69280fc7",
       "bytes": 17111
     },
     "miners/inventory-disclosure.css": {
@@ -356,8 +381,8 @@
       "bytes": 2881
     },
     "miners/mainnet-app.js": {
-      "sha256": "38df0ada81267284a2693bcc3cd779a61b999b2b40067af56d517861eb8e9bd4",
-      "bytes": 199827
+      "sha256": "801809ed8e809e4f53d482ed927ca2e94cef8448db165afff0e167879093336f",
+      "bytes": 208995
     },
     "miners/mainnet-core.js": {
       "sha256": "c64dd3af3459907cac75e320f500fbc988921daff739cd7028946e76f9b9aba0",
@@ -378,6 +403,10 @@
     "miners/market-price.js": {
       "sha256": "b76b3d8de25506f2cf960d72ffc82c384ffefc8fc15b40075532a4ea4386d9e8",
       "bytes": 5735
+    },
+    "miners/market-tools.js": {
+      "sha256": "27b32232735e8536afbe11da41d40156d8d1b612226746ac30c9de7953b9f1eb",
+      "bytes": 11513
     },
     "miners/miner-card-behemoth-v1.webp": {
       "sha256": "155c0b7e8d6f7b75d276702be6c33bbaf7b5dc64034bc327a9599f7a120578e3",
@@ -406,6 +435,10 @@
     "miners/mobile-ticket-v1.css": {
       "sha256": "70cb608e06b8da7c0e66c7bb3bb360d70d6cdf3feca0c3fba4d463c8790f1bc1",
       "bytes": 4020
+    },
+    "miners/owner-bsc.js": {
+      "sha256": "be6f3284a6fc5b17abeb47aa28da6e5ff37a09be53ee288aa84f720c2f6f4b1d",
+      "bytes": 36978
     },
     "miners/p2p-customer-polish.css": {
       "sha256": "7495795f0ee3d25ef1e7326720a83b5793019804582fd787a38a34f0e3ddf7b7",
@@ -476,20 +509,20 @@
       "bytes": 9456
     },
     "miners/startup-enhancements.js": {
-      "sha256": "9a3a308452e3410e758b61a44c6f080317b97e957efdc6b655e3fa733b676fa9",
-      "bytes": 27490
+      "sha256": "a4b225336d30da6bef7277eaa4a56581873152d88240b8e12d9caa347a70b6cc",
+      "bytes": 131253
     },
     "miners/startup-features.js": {
-      "sha256": "36b72f4ec24162d2cfe64cd6fcc71278a88578ae54d96fe2094f786ac8e90c0f",
-      "bytes": 375929
+      "sha256": "354d466612e48dd05d3524b9527cd96c81fa92ff49a8e6f5915b5fe28d6844fc",
+      "bytes": 376763
     },
     "miners/startup-runtime.js": {
-      "sha256": "2e542e2fad674ddf115564628de0c7d8c5bf96e9f77b3a1135935cd1b18c1105",
-      "bytes": 196359
+      "sha256": "e158175dd8bec1d14f2583d8dc973d444b6c74aabdca99f2a48af0cbaab6959c",
+      "bytes": 197224
     },
     "miners/startup.css": {
-      "sha256": "d881a7ce59848e153f76b254a538bb51ecc0de1d7caa3a7ccb44d407828a681c",
-      "bytes": 307313
+      "sha256": "aa20e6609990a0db764cff81003603b724fc4eff38d9e722f6f969dacf3af56b",
+      "bytes": 318472
     },
     "miners/style.css": {
       "sha256": "687f1b85344e946a0fb2a5b05b4513e2d289332ee904a9576dd1edc6a44d3064",
@@ -536,8 +569,8 @@
       "bytes": 10146
     },
     "xlayer/business/business.js": {
-      "sha256": "78cad6744f8834bce7556a50735c65c971687d1fe6e1269289ac722ff482a56e",
-      "bytes": 26063
+      "sha256": "199827f3333b27dd05ece137d02e581cebefd360d46421ec699fade3b9611f0a",
+      "bytes": 29131
     },
     "xlayer/business/catalog.js": {
       "sha256": "0a1515f9b1ad2da584aa8ed2a291f9d78c3849db73b2486e3fbb69f7a4471f37",
@@ -564,8 +597,8 @@
       "bytes": 7116
     },
     "xlayer/desks-view.js": {
-      "sha256": "cf5536f4744e8eb0520e1184fefb78c06c3f498950e4a55b9d0b024f29f3065c",
-      "bytes": 40293
+      "sha256": "40a4122601982479d726e7a6402e4e9e53252571aeca80d7fde955175f41b116",
+      "bytes": 44999
     },
     "xlayer/firsto-abi.js": {
       "sha256": "9af54abce24b61bce418ac9a40e31823e3cd283c1d96c1eb2b5013557a2d9628",
@@ -576,16 +609,16 @@
       "bytes": 9178
     },
     "xlayer/firsto.js": {
-      "sha256": "7ef97a422f3377d2e69967713708c4152e9365ff59a6b8bb6bd40102ad3c6410",
-      "bytes": 16583
+      "sha256": "7e49d31e700db2ecd811847a26118f759eae0deabdccaa492799dd9299c9fbe3",
+      "bytes": 22152
     },
     "xlayer/index.html": {
-      "sha256": "12ac229a253ced6db4cbae9f1a3953eb4bfa48ed9d65787669f386b8b243be10",
+      "sha256": "817ce12999fb7b42c9c629ea2f3bc25c6a9c4c04b08d5f135b9fccba5551a699",
       "bytes": 21560
     },
     "xlayer/market-data.js": {
-      "sha256": "093f801cbaa9441637eb83262141b1470c7ec126e1123191f889248297b58abc",
-      "bytes": 10570
+      "sha256": "7c8b49fcf69de74ba6dd1b3731a9373f6d646690c518d63d1afb100dda892782",
+      "bytes": 12215
     },
     "xlayer/market-views.js": {
       "sha256": "ce91df1ebcccee287137dffdb28a932a3859b1eb4dc5fe201e6f773cd770f470",
@@ -600,16 +633,16 @@
       "bytes": 1514
     },
     "xlayer/spot-view.js": {
-      "sha256": "7496022df9ede20a9f0d075ac61923e8fc77071cb9d0eb86fb58af6c47e2ed14",
-      "bytes": 22101
+      "sha256": "88d9b9d750760eccd886e62cf452cfe7480e0fec2a86d9ea5d01d2de117e479c",
+      "bytes": 22828
     },
     "xlayer/workspace.js": {
-      "sha256": "ff4f4f82cd2fee4b17838767c625459aa50d668243fb9130fcae250c1af22e02",
-      "bytes": 22797
+      "sha256": "a8f5d208d70b53c1b616f396c6b13b6aef559c4f8c7229ba06c792506f381099",
+      "bytes": 123105
     },
     "xlayer/xlayer.js": {
-      "sha256": "80434f32213d4a2806c273d758b927b505a058641b5c61100631b3ac112c6e16",
-      "bytes": 23380
+      "sha256": "32457354f9b513776cf2dd02113bc8892c4bc951f2b27518cd44a76382a8d281",
+      "bytes": 23394
     }
   }
 }

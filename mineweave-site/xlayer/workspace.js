@@ -22,6 +22,11 @@
   };
   let page, family='fab', selected, preferredAction, group, session, walletEpoch=0, editEpoch=0;
   const display=text=>window.MineWeaveHashrateLabels.copy(text,family);
+  const i18n=(zh,en)=>document.documentElement.lang==='en'?en:zh;
+  const unavailable=a=>a?.required==='loanMarket'
+    ?i18n('代币抵押市场尚未启用估价。','Token collateral pricing is unavailable.')
+    :a?.unavailableReasons?.[family]?i18n(a.unavailableReasons[family],'X-BEM-H deposits, new loans and renewals require continuous mining verification.')
+    :i18n('等待合约核验。','Waiting for contract verification.');
   let entries=[], reviewed, busy=false, timer, lastHash, singleAction, fieldSeed, loanCollateral;
   const form=$('business-form'), output=$('business-output'), dialog=$('business-review');
   const editor=$('desk-dialog'), feedback=$('transaction-feedback');
@@ -140,7 +145,7 @@
     select.replaceChildren(...choices.map(([key,label,prefix])=>{
       const entry=entries.find(a=>a.id===prefix+'.'+op);
       const active=entry?.availableFamilies.includes(family) && (prefix!=='loan'||markets?.families?.[family]?.contracts?.[tokenMarkets[key]]?.runtimeHash);
-      const option=new Option(display(label+(session&&!active?' · 暂未开放':'')),key);
+      const option=new Option(display(label+(session&&!active?' · '+unavailable(entry):'')),key);
       option.disabled=!!session&&!active;
       return option;
     }));
@@ -179,8 +184,7 @@
       const retry=create('button','重新读取');retry.type='button';retry.onclick=refreshWallet;state.append(retry);
     }
     else if(!session)state.textContent='正在读取市场状态…';
-    else if(action.unavailableReasons?.[family])state.textContent=action.unavailableReasons[family];
-    else if(action.required==='loanMarket')state.textContent='代币抵押借款等待估价合约启用，可先选择矿权抵押借款。';
+    else if(action.unavailableReasons?.[family]||action.required==='loanMarket')state.textContent=unavailable(action);
     else state.textContent='此项业务待主网启用。';
     if(!ready && action?.availableFamilies.includes(family) && wallet?.snapshot().status!=='connected'){
       state.textContent='';const b=create('button','连接钱包继续');b.type='button';b.onclick=()=>wallet.connect();state.append(b);
@@ -227,7 +231,8 @@
     }
     if(ready&&['loan.request','loan.offer'].includes(action?.id))attachLoanLimit();
     const enabledActions=new Set(entries.filter(a=>a.availableFamilies.includes(family)).map(a=>a.id));
-    const view={page,family,selected,group,account:wallet?.snapshot().address,manifest:markets,enabledActions,entries,choose:openAction,openAction,openMenu,portfolio:$('portfolio'),feed:$('market-feed')};
+    const walletState=wallet?.snapshot();
+    const view={page,family,selected,group,account:walletState?.status==='connected'?walletState.address:null,manifest:markets,enabledActions,entries,choose:openAction,openAction,openMenu,portfolio:$('portfolio'),feed:$('market-feed')};
     if(page==='campaigns')window.MineWeaveFirsto?.preload({family});
     if(page!=='my')window.MineWeaveMarketFeed?.setView(page==='hashpool'?{...view,manifest:null}:view);
     window.MineWeaveDesks?.setView(view);
@@ -262,7 +267,8 @@
     const actions=displayed.filter(a=>groupOf(a,page)===group);
     selected=singleAction||(actions.find(a=>a.id===preferredAction)||actions.find(a=>a.availableFamilies.includes(family))||actions[0])?.id;
     $('action-list').replaceChildren(...actions.map(a=>{
-      const b=create('button',a.title);b.type='button';
+      const locked=!!session&&!a.availableFamilies.includes(family);
+      const b=create('button',a.title+(locked?' · '+unavailable(a):''));b.type='button';b.disabled=locked;
       b.setAttribute('aria-pressed',String(a.id===selected));
       b.onclick=()=>{if(busy)return;preferredAction=a.id;render();};
       return b;
@@ -378,6 +384,7 @@
   }};});
   async function refreshWallet() {
     const epoch=++walletEpoch;registryFailed=false;
+    markets=null;
     clearTimeout(timer);cancelReview();session?.disconnect();session=null;lastHash=null;
     output.textContent='';$('recover-operation').hidden=true;
     entries=api?.catalog() || [];render();
@@ -388,14 +395,28 @@
       const active=await next.catalog();
       if(epoch!==walletEpoch){next.disconnect();return;}
       markets=next.marketRegistry();session=next;entries=active;render();
+      window.dispatchEvent(new Event('mw-x-registry'));
       if(state?.status==='connected'&&state.chainId===196){
         void resume(next,epoch);
       }
-    }catch(e){if(epoch===walletEpoch){registryFailed=true;render();output.textContent=userError(e);}}
+    }catch(e){if(epoch===walletEpoch){registryFailed=true;render();output.textContent=userError(e);window.dispatchEvent(new Event('mw-x-registry'));}}
   }
   window.addEventListener('mineweave-wallet-change',refreshWallet);
   window.addEventListener('hashchange',()=>{if(editor.open)editor.close();singleAction=null;preferredAction=null;group=null;render();});
   $('action-group').onchange=()=>{group=$('action-group').value;preferredAction=null;render();};
   window.addEventListener('pageshow',()=>{if(session)void resume(session,walletEpoch);});
+  window.MineWeaveOwnerDesk=Object.freeze({
+    state:()=>({family,markets,registryFailed,entries}),
+    open(account,next,id,params){
+      const state=wallet?.snapshot(),entry=entries.find(a=>a.id===id);
+      if(!session||busy||editor.open||dialog.open||state?.status!=='connected'||state.address?.toLowerCase()!==account.toLowerCase()||!entry?.availableFamilies.includes(next))return;
+      if(family!==next){
+        family=next;preferredAction=null;singleAction=null;fieldSeed=null;
+        window.dispatchEvent(new CustomEvent('mineweave-family-change',{detail:family}));
+      }
+      const dest={campaigns:'campaigns',p2p:'p2p',spot:'hashpool'}[entry.tab]||'my';
+      openAction(id,params,dest);
+    }
+  });
   void refreshWallet();
 })();

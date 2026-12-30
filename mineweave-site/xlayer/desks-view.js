@@ -13,7 +13,14 @@
   const glyphs={mine:'M3 7h18v13H3z M3 7l13-4v4 M16 12h5v4h-5z',menu:'M4 6h13 M4 12h10 M4 18h8 M18 14a3 3 0 1 0 0 6 3 3 0 1 0 0-6 M20 19l3 3',refresh:'M20 8a8 8 0 1 0 .3 7 M20 3v5h-5',connect:'M3 7h18v13H3z M3 7l13-4v4 M16 12h5v4h-5z','campaign.create':'M12 4v16 M4 12h16','shares.lock':'M12 3l9 5-9 5-9-5z M3 12l9 5 9-5 M3 16l9 5 9-5'};
   const icon = key => glyphs[key]?'<svg class="tf-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+glyphs[key]+'"></path></svg>':'';
   const bt = (name, command, id='', style='secondary', attrs='') => '<button type="button" class="btn '+style+'" data-xd="'+html(command)+'" data-xv="'+html(id)+'" '+attrs+'>'+icon(command==='action'?id:command)+html(name)+'</button>';
-  const action = (title,id,params={},style='') => bt(title,'action',id,style,'data-input="'+html(JSON.stringify(params))+'"');
+  const tr=(zh,en)=>document.documentElement.lang==='en'?en:zh;
+  const action = (title,id,params={},style='') => {
+    if(ctx.manifest&&!ctx.enabledActions.has(id)){
+      const reason=ctx.entries.find(e=>e.id===id)?.unavailableReasons?.[ctx.family];
+      return bt(title,'unavailable',id,'secondary','disabled')+'<small>'+html(reason?tr(reason,'Ongoing RIG power verification is required.'):tr('待市场启用','Market unavailable'))+'</small>';
+    }
+    return bt(title,'action',id,style,'data-input="'+html(JSON.stringify(params))+'"');
+  };
   const menu = (title,group='') => bt(title,'menu',group);
   const tabs = (pairs,selected,key,cls='tabs') => '<div class="'+cls+'" role="group">'+pairs.map(([val,name])=>'<button type="button" data-xd="'+html(key)+'" data-xv="'+html(val)+'" class="'+(val===selected?'selected':'')+'" aria-pressed="'+(val===selected)+'">'+html(name)+'</button>').join('')+'</div>';
   const dataRow = (label,value) => '<div class="data-row"><span>'+html(label)+'</span><strong>'+html(value)+'</strong></div>';
@@ -21,11 +28,11 @@
   const steps = (title,labels) => '<details class="journey-guide"><summary>'+title+'</summary><ol class="journey">'+labels.map((l,i)=>'<li class="'+(i?'':'current')+'"><span>'+String(i+1)+'</span>'+l+'</li>').join('')+'</ol></details>';
   const rules = (title,message) => '<details class="ux-details"><summary>'+title+'</summary><div class="xd-rule-copy">'+message+'</div></details>';
   const refresh = () => bt('刷新','refresh');
-  const feedSlot = '<div data-x-slot="feed"></div>';
+  const feedSlot = '<div data-x-slot="feed"></div><section id="xd-personal" hidden></section>';
   const summarySlot = '<div id="xd-summary" aria-live="polite"></div>';
   const portfolioSlot = '<details id="xd-portfolio-details" class="ux-details"><summary>钱包与矿机查询</summary><div data-x-slot="portfolio"></div></details>';
   const labelFor = mode => ({asks:'份额卖单',bids:'份额买单',whole:'整机出售',minerLoan:'整机与份额',minerOffer:'整机与份额',hLoan:'H 抵押',hOffer:'H 抵押'}[mode] || '');
-  let ctx, viewKey='', run, batch, sharePage=0, myTab='assets', assetTab='shares', income=false, inventory='';
+  let ctx, viewKey='', run, batch, personalJob, walletState, myTab='assets', assetTab='shares', income=false, inventory='';
   const labelHashrate=host=>window.MineWeaveHashrateLabels.apply(host,ctx.family);
   let marketAsset='all',marketMine=false,query='',campaignScope='all',loanSide='borrow',loanScope='market',loanAsset='USD₮0';
   let holdings=null, loanOverview=null, reference=null;
@@ -76,9 +83,9 @@
     return '<div class="hn-shell xd-p2p">'+header('p2p-icon.webp','P2P 借贷','按约借还 · 抵押资产链上托管')+
       (!ctx.account?'<div class="hn-rule xd-connect-note"><span>连接钱包后查看本人借贷或发布订单。</span>'+bt('连接钱包','connect','')+'</div>':'')+
       tabs([['borrow','借入'],['lend','借出']],loanSide,'loanSide','hn-p2p-modes')+referencePanel()+
-      '<section class="hn-p2p-overview"><div class="hn-p2p-overview-top"><span>本批我的'+(borrow?'借款':'出借')+'本金 · '+loanAsset+'</span>'+tabs(tokenChoices.map(s=>[s,s==='BEM'?'X-BEM':s]),loanAsset,'loanAsset','hn-p2p-assets')+'</div><strong class="hn-p2p-total"><span data-metric="principal">—</span> <small>'+loanAsset+'</small></strong><div class="hn-p2p-summary"><div><span>约定周期利息 · 本批</span><strong data-metric="interest">—</strong></div><div><span>最近到期日 · 本批</span><strong data-metric="due">—</strong></div><div><span>钱包可用余额</span><strong data-metric="balance">—</strong></div></div>'+action('发布'+verb+'单',borrow?'rights.request':'rights.offer',{asset:loanAsset})+'<p class="hn-p2p-batch-note">'+(ctx.account?'汇总最近每类八笔订单中仍在履行的本人借贷。':'连接钱包后查看本人的借贷金额。')+'</p></section>'+
+      '<section class="hn-p2p-overview"><div class="hn-p2p-overview-top"><span>'+tr(borrow?'我的借款本金':'我的出借本金',borrow?'Borrowed principal':'Lent principal')+' · '+(loanAsset==='BEM'?'X-BEM':loanAsset)+'</span>'+tabs(tokenChoices.map(s=>[s,s==='BEM'?'X-BEM':s]),loanAsset,'loanAsset','hn-p2p-assets')+'</div><strong class="hn-p2p-total"><span data-metric="principal">—</span> <small>'+loanAsset+'</small></strong><div class="hn-p2p-summary"><div><span>'+tr('约定周期利息','Contract interest')+'</span><strong data-metric="interest">—</strong></div><div><span>'+tr('最近到期日','Earliest due date')+'</span><strong data-metric="due">—</strong></div><div><span>钱包可用余额</span><strong data-metric="balance">—</strong></div></div>'+action('发布'+verb+'单',borrow?'rights.request':'rights.offer',{asset:loanAsset})+'<p class="hn-p2p-batch-note">'+(ctx.account?tr('正在核对本人借贷…','Checking your loans…'):'连接钱包后查看本人的借贷金额。')+'</p></section>'+
       '<nav class="hn-p2p-shortcuts" aria-label="借贷订单分类">'+shortcuts.filter(([k])=>borrow||k!=='collateral').map(([k,title,icon])=>'<button type="button" data-xd="loanScope" data-xv="'+k+'" aria-pressed="'+(k===loanScope)+'"><svg class="tf-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+lineIcons[icon]+'"></path></svg><span>'+title+'</span></button>').join('')+'</nav>'+
-      '<div class="hn-toolbar"><div><h2>'+({market:borrow?'可借入市场':'待出借市场',mine:'我的订单',history:'历史订单',collateral:'抵押管理'}[loanScope])+'</h2><p class="hn-muted">当前已核验批次</p></div><div class="hn-actions">'+refresh()+menu('借贷操作')+'</div></div>'+feedSlot+
+      '<div class="hn-toolbar"><div><h2>'+({market:borrow?'可借入市场':'待出借市场',mine:'我的订单',history:'历史订单',collateral:'抵押管理'}[loanScope])+'</h2><p class="hn-muted">'+tr('按当前系列及币种筛选','Filtered by series and currency')+'</p></div><div class="hn-actions">'+refresh()+menu('借贷操作')+'</div></div>'+feedSlot+
       rules('借贷规则与交割说明','借贷双方约定本金、到期本息与期限，提前偿还也按约定完整周期结算。已到账的抵押收益按合约分配。')+'</div>';
   }
   function put(node,holder){if(node && holder && node.parentNode!==holder)holder.append(node);}
@@ -101,7 +108,9 @@
       }
     }
   }
+  const personal=()=>ctx.page==='market'&&marketMine||ctx.page==='campaigns'&&['joined','created'].includes(campaignScope)||ctx.page==='p2p'&&loanScope!=='market';
   function draw(){
+    personalJob?.abort();walletState=null;
     const host=root(),feed=getFeed(),portfolio=getPortfolio();if(!host)return;
     const markup={my:mine,p2p,campaigns,market}[ctx.page];
     put(feed,byId('feed-home'));put(portfolio,byId('portfolio-home'));
@@ -121,6 +130,71 @@
       if(reference)for(const [name,value] of Object.entries(reference))meter(name,value);
     }
     paintBatch();
+    watchWallet();
+  }
+  function progress(){
+    const state=walletState;
+    const message=!state||state.loading?tr('正在核对持仓与记录…','Checking holdings and orders…'):
+      state.error?tr('部分记录未读到，金额可能不完整。','Some records could not be read. Amounts may be incomplete.'):
+      state.partial?tr('仍有较早记录，当前仅汇总已读部分。','Partial totals. Older records remain.'):
+      tr('已核对本系列','Checked this series');
+    const block=state?.reader?.block;
+    return '<span>'+message+(block?tr(' · 区块 ',' · Block ')+html(block):'')+'</span> '+
+      (state?.more?bt(tr('继续查较早记录','Read older records'),'more-wallet'):'')+
+      (state?.error||ctx.page==='my'?refresh():'');
+  }
+  function watchWallet(){
+    const slot=byId('xd-personal');
+    if(slot){
+      slot.hidden=!personal();
+      const holder=slot.previousElementSibling;
+      if(holder)holder.hidden=personal();
+    }
+    if(personal())showPersonal();
+    if(!window.MWOwner||!ctx.account||!ctx.manifest)return;
+    const kind=ctx.page==='p2p'?'loans':ctx.page==='my'&&myTab==='assets'?assetTab:
+      personal()?(ctx.page==='market'?'orders':'groups'):null;
+    if(!kind)return;
+    const job=personalJob=new AbortController();
+    window.MWOwner.watch({account:ctx.account,signal:job.signal,keys:[kind+'/'+ctx.family],publish:state=>{
+      if(job.signal.aborted)return;
+      walletState=state;
+      const part=state.parts[0],rows=part?.rows||[];
+      if(kind==='loans'){
+        const active=rows.filter(({row,mode})=>mode.endsWith('Loan')&&row.status===2n&&symbol(row.terms.loanToken)===loanAsset&&same(loanSide==='borrow'?row.borrower:row.lender,ctx.account));
+        const sum=fn=>!active.length&&state.partial?null:active.reduce((v,{row})=>v+fn(row),0n);
+        loanOverview={balance:loanOverview?.balance,principal:sum(row=>row.terms.principal),interest:sum(row=>row.repayment-row.terms.principal),
+          due:active.reduce((due,{row})=>!due||row.dueAt<due?row.dueAt:due,null)};
+        showLoanOverview();
+      }else if(kind==='shares'||kind==='whole'){
+        const items=kind==='shares'?rows.filter(i=>i.held):rows;
+        const sum=key=>!items.length&&state.partial||items.some(i=>i[key]==null)?null:items.reduce((v,i)=>v+i[key],0n);
+        holdings={rows:items,held:sum('held'),earn:sum('earn'),count:part?.count,error:state.error,partial:state.partial,block:state.reader?.block};
+        showHoldings();
+      }
+      if(personal())showPersonal();
+    }});
+  }
+  function showPersonal(){
+    const slot=byId('xd-personal');if(!slot)return;
+    if(!ctx.account){slot.innerHTML=empty('连接钱包查看本人记录','',bt('连接钱包','connect','',''));return;}
+    const state=walletState;
+    const cards=(state?.parts[0]?.rows||[]).map(item=>{
+      const {id,mode,row,paid,refund,info}=item,b={mode,reader:state.reader,personal:true};
+      if(ctx.page==='p2p')return loanCard(item,b);
+      if(ctx.page==='campaigns'){
+        const card=groupCard(item,{...b,paid:new Map([[String(id),paid]]),refund});
+        const source=mode==='firstoGroups'?'Firsto':tr('本站','MineWeave');
+        return card?'<section><strong>'+source+'</strong>'+card+'</section>':'';
+      }
+      if(mode==='spot')return '';
+      const card=marketCard(item,{...b,series:new Map([[String(row.series),info]])});
+      if(card||mode==='whole'||!matchesSearch([row.series,id,info?.tokenId])||marketAsset!=='all'&&marketAsset!==symbol(row.asset))return card;
+      return '<article class="card mainnet-card"><h3>'+tr('份额挂单 #','Share order #')+html(id)+'</h3><p>'+tr('已到期或当前不可成交。','Expired or unavailable.')+'</p>'+action('撤销挂单',mode==='asks'?'shares.cancel':'shares.cancelBid',{id:String(id)})+'</article>';
+    }).filter(Boolean);
+    slot.innerHTML='<div class="xd-pager">'+progress()+'</div><div class="grid my-assets-grid">'+
+      (cards.join('')||empty(state&&!state.partial?tr('没有符合筛选条件的记录','No matching records'):tr('尚未查全，请稍后核对','Still checking records')) )+'</div>';
+    labelHashrate(slot);
   }
   function setView(next){
     const registry=next.manifest?.families?.[next.family];
@@ -129,7 +203,7 @@
     ctx=next;
     if(key===viewKey){if(ctx.page==='my')syncFeed();return;}
     viewKey=key;run?.abort();run=new AbortController();batch=null;holdings=null;loanOverview=null;reference=null;
-    if(prior?.family!==ctx.family || prior?.account!==ctx.account){marketAsset='all';loanAsset='USD₮0';sharePage=0;query='';}
+    if(prior?.family!==ctx.family || prior?.account!==ctx.account){marketAsset='all';loanAsset='USD₮0';query='';}
     draw();
     if(ctx.page==='p2p')setMode(defaultLoanMode());
     void readDashboard();
@@ -175,10 +249,10 @@
     return typeof value==='bigint'?money(value,decimals)+(unit?' '+unit:''):'—';
   }
   function shareTile(item){
-    return '<article class="card mainnet-card share-card"><div class="card-top"><span class="tag green">金库托管</span><span class="tag">系列 #'+html(item.id)+'</span></div><h3>'+familyName()+' #'+html(item.info.tokenId)+'</h3><div class="holding-size">持有 <strong>'+html(item.held)+' / '+html(item.info.total)+'</strong> 份</div><div class="yield-block"><div><span>预计本次可收</span><strong>'+statusWord(item.earn,8)+' <small>'+reward()+'</small></strong></div>'+action('收取 '+reward(),'shares.claim',{id:String(item.id)},'secondary')+'</div><div class="actions">'+action('出售份额','shares.list',{id:String(item.id)})+action('转让份额','shares.transfer',{id:String(item.id)},'secondary')+'</div></article>';
+    return '<article class="card mainnet-card share-card"><div class="card-top"><span class="tag green">金库托管</span><span class="tag">系列 #'+html(item.id)+'</span></div><h3>'+familyName()+' #'+html(item.info.tokenId)+'</h3><div class="holding-size">持有 <strong>'+html(item.held)+' / '+html(item.info.total)+'</strong> 份</div><div class="yield-block"><div><span>预计本次可收</span><strong>'+statusWord(item.earn,8)+' <small>'+reward()+'</small></strong></div>'+action('收取 '+reward(),'shares.claim',{id:String(item.id)},'secondary')+'</div><div class="actions">'+action('出售份额','shares.list',{id:String(item.id)})+action('转让份额','shares.transfer',{id:String(item.id)},'secondary')+(item.held===item.info.total?action('集齐份额赎回整机','shares.redeem',{id:String(item.id)},'secondary'):'<small>'+tr('再集齐 '+(item.info.total-item.held)+' 份可赎回整机。','Collect '+(item.info.total-item.held)+' more shares to redeem.')+'</small>')+'</div></article>';
   }
   function ownedTile(id){
-    return '<article class="card mainnet-card"><span class="tag green">钱包持有</span><h3>'+familyName()+' #'+html(id)+'</h3><div class="actions">'+action('存入并拆分','shares.lock',{id:String(id)})+action('出售整机','whole.list',{id:String(id)},'secondary')+'</div></article>';
+    return '<article data-x-miner="'+html(id)+'" class="card mainnet-card"><span class="tag green">钱包持有</span><h3>'+familyName()+' #'+html(id)+'</h3><div class="actions">'+action('存入并拆分','shares.lock',{id:String(id)})+action('出售整机','whole.list',{id:String(id)},'secondary')+'</div></article>';
   }
   function showHoldings(){
     const host=byId('xd-summary');if(!host||ctx.page!=='my')return;
@@ -191,17 +265,17 @@
     }
     const isShares=assetTab==='shares',items=info.rows||[];
     const summaryValue=isShares?info.held:info.count;
-    const scope=mine?(info.error?'部分未读':info.more||sharePage?'本批已查到':'钱包持有'):'未连接钱包';
+    const scope=mine?(info.error?'部分未读':info.partial?tr('已核对部分','Partial'):'钱包持有'):'未连接钱包';
     const basic='<div class="portfolio-stats portfolio-overview"><section class="holdings-stat"><div><span>'+(isShares?'持有份额':'钱包整机')+'</span><strong>'+statusWord(summaryValue,0)+' <small>'+(isShares?'份':'台')+'</small></strong></div>'+(isShares?'<div><span>来自</span><strong>'+(info.held!=null?items.length:'—')+' <small>台矿机</small></strong></div>':'')+'</section><section class="yield-stat"><span>'+(isShares?'我预计可收':'收益币种')+' <small class="portfolio-scope">'+scope+'</small></span><strong>'+(isShares?statusWord(info.earn,8)+' ':'')+'<small>'+coin+'</small></strong></section><section class="distribution-stat"><span>'+(mine?(info.block?'已核对至区块 '+html(info.block):info.error?'持仓暂未读到':'正在读取链上持仓'):'连接钱包后读取真实持仓')+'</span></section></div>';
     let cards;
     if(!mine)cards=empty('连接钱包查看我的'+(isShares?'份额':'整机'),isShares?'购买、拼单或拆分整机后，份额在这里显示。':'连接钱包后查看持有的矿机。',bt('连接钱包','connect','',''),'pinhaokuang-share-icon-v1.png');
     else if(!holdings)cards=empty('正在读取链上持仓');
-    else if(info.error&&!items.length)cards=empty('部分持仓暂未读到','',refresh());
+    else if(info.partial&&!items.length&&!(info.count>0n))cards=empty(tr('持仓尚未查全','Holdings not fully checked'));
     else if(items.length)cards=items.map(i=>isShares?shareTile(i):ownedTile(i)).join('');
     else if(!isShares&&info.count>0n)cards=empty('持有 '+info.count+' 台整机','输入矿机编号查看详情或管理整机。',bt('查询矿机编号','lookup'));
-    else cards=empty(isShares?'本批暂无持有份额':'钱包暂无整机',isShares?'可以前往份额交易挑选矿机份额。':'',isShares?'<a class="btn secondary" href="#market">浏览份额交易</a>':'','pinhaokuang-share-icon-v1.png');
-    const pager=mine&&(sharePage||info.more)?'<div class="xd-pager">'+bt('上一批','older-wallet','-1','secondary',sharePage?'':'disabled')+bt('下一批','older-wallet','1','secondary',info.more?'':'disabled')+'</div>':'';
-    host.innerHTML=basic;
+    else cards=empty(isShares?tr('本系列暂无持有份额','No shares in this series'):'钱包暂无整机',isShares?'可以前往份额交易挑选矿机份额。':'',isShares?'<a class="btn secondary" href="#market">浏览份额交易</a>':'','pinhaokuang-share-icon-v1.png');
+    const pager=mine?progress()+(isShares?'':bt('查询矿机编号','lookup')):'';
+    host.innerHTML=basic+(ctx.family==='rig'?'<p class="hn-rule">'+tr('RIG 凭证对应 BSC 上受托保管的原机。收益以跨链到账为准。持有人须核对矿权准入、源链交易与跨链消息，返回 BSC 取回原机需另行办理。','RIG represents a miner held in custody on BSC. Rewards depend on completed bridge transfers. Check admission, the source transaction and cross-chain message. BSC withdrawal is a separate process.')+'</p>':'');
     byId('xd-assets-list').innerHTML='<div class="grid my-assets-grid">'+cards+'</div>'+pager;
   }
   function showLoanOverview(){
@@ -211,7 +285,7 @@
     meter('interest',statusWord(info.interest,d,loanAsset));
     meter('due',info.due?new Date(Number(info.due)*1000).toLocaleDateString('zh-CN'):'—');
     meter('balance',statusWord(info.balance,d,loanAsset));
-    const note=root()?.querySelector('.hn-p2p-batch-note');if(note&&info.error)note.textContent='部分订单暂未读到，当前批次汇总不完整。';
+    const note=root()?.querySelector('.hn-p2p-batch-note');if(note&&ctx.account)note.innerHTML=progress();
   }
   async function readReference(reader,contracts,job,coin){
     const collection=collections[ctx.family];
@@ -235,7 +309,7 @@
     for(const [name,value] of Object.entries(reference))meter(name,value);
   }
   async function readDashboard(){
-    if(!['my','p2p'].includes(ctx.page))return;
+    if(!['my','p2p'].includes(ctx.page)||ctx.page==='my'&&myTab!=='power')return;
     const contracts=ctx.manifest?.families?.[ctx.family]?.contracts;
     if(!contracts)return;
     const {account,family,page}=ctx, coin=reward();
@@ -248,58 +322,21 @@
       if(page==='p2p'){
         void readReference(reader,contracts,job,coin);
         if(!account)return;
-        const debt=fixed[loanAsset][0],borrow=loanSide==='borrow';
-        const markets=['minerLending','hLending','lendingFab','lendingFmm','lendingBem'].filter(key=>contracts[key]?.runtimeHash);
-        const result=await Promise.allSettled(markets.map(async key=>{
-          const kind=key==='minerLending'?'minerLoan':'loan',addr=await checkedAddress(reader,contracts,key);
-          const ids=idsBefore(await read(reader,addr,kind,'nextLoan'),0,8);
-          return Promise.all(ids.map(id=>read(reader,addr,kind,'loan',[id])));
-        }).concat(read(reader,debt,'coin','balanceOf',[account])));
-        if(job.signal.aborted)return;
-        info.balance=result.at(-1).value;info.error=result.some(r=>r.status==='rejected');
-        const loanBatches=result.slice(0,-1);
-        if(loanBatches.length&&loanBatches.every(r=>r.status==='fulfilled')){
-          info.principal=0n;info.interest=0n;
-          for(const row of loanBatches.flatMap(r=>r.value)){
-            if(row.status!==2n||!same(row.terms.loanToken,debt)||!same(borrow?row.borrower:row.lender,account))continue;
-            info.principal+=row.terms.principal;info.interest+=row.repayment-row.terms.principal;
-            if(!info.due||row.dueAt<info.due)info.due=row.dueAt;
-          }
-        }
-        loanOverview=info;showLoanOverview();return;
+        const balance=await read(reader,fixed[loanAsset][0],'coin','balanceOf',[account]);
+        if(!job.signal.aborted){loanOverview={...loanOverview,balance};showLoanOverview();}
+        return;
       }
       if(myTab==='power'){
         const pool=await checkedAddress(reader,contracts,'hashpool'),calls=[read(reader,pool,'hashpool','totalSupply')];
         if(account)calls.push(read(reader,pool,'hashpool','balanceOf',[account]),read(reader,fixed[coin][0],'coin','balanceOf',[account]),read(reader,pool,'hashpool','fundedClaim',[account]));
         const result=await Promise.allSettled(calls);
         [info.supply,info.h,info.reward,info.credit]=result.map(r=>r.value);info.error=result.some(r=>r.status==='rejected');
-      }else if(assetTab==='whole'){
-        const collection=collections[family];
-        info.count=await read(reader,collection,'coin','balanceOf',[account]);info.rows=[];
-        if(family==='rig'){
-          const from=BigInt(sharePage*8),ids=[];
-          for(let n=from;n<info.count&&ids.length<8;n++)ids.push(n);
-          const found=await Promise.allSettled(ids.map(n=>read(reader,collection,'coin','tokenOfOwnerByIndex',[account,n])));
-          info.rows=found.filter(r=>r.status==='fulfilled').map(r=>r.value);
-          info.error=found.some(r=>r.status==='rejected');info.more=from+8n<info.count;
-        }
-      }else{
-        const ledger=await checkedAddress(reader,contracts,'shares'),limit=8,next=await read(reader,ledger,'shares','nextSeries');
-        const ids=idsBefore(next,sharePage*limit,limit);
-        const found=await Promise.allSettled(ids.map(async id=>{
-          const held=await read(reader,ledger,'shares','balanceOf',[account,id]);if(!held)return null;
-          const [data,earn]=await Promise.all([read(reader,ledger,'shares','seriesInfo',[id]),read(reader,ledger,'shares','expected',[id,account])]);
-          return {id,held,info:data,earn};
-        }));
-        info.error=found.some(r=>r.status==='rejected');info.rows=found.filter(r=>r.value&&!r.value.info.redeemed).map(r=>r.value);
-        if(!info.error){info.held=info.rows.reduce((v,i)=>v+i.held,0n);info.earn=info.rows.reduce((v,i)=>v+i.earn,0n);}
-        info.more=ids.at(-1)>1n;
       }
       if(job.signal.aborted)return;holdings=info;showHoldings();
     }catch{
       if(job.signal.aborted)return;
       if(page==='my'){holdings={error:true};showHoldings();}
-      else {loanOverview={error:true};showLoanOverview();meter('floorCount','行情暂未读到');}
+      else {loanOverview={...loanOverview,balance:null};showLoanOverview();meter('floorCount','行情暂未读到');}
     }
   }
   const matchesSearch = values => !query || values.some(v=>v!=null&&String(v).includes(query.replace(/^#/,'')));
@@ -317,49 +354,54 @@
     return '<article class="card mainnet-card market-card"><div class="card-top"><span class="tag '+(bid?'':'green')+'">'+(own?'我的挂单 · ':'')+(whole?'整机在售':bid?'求购份额':'份额在售')+'</span></div><h3>'+html(title)+'</h3><p class="muted market-entitlement">'+(whole?'成交后接收对应的整台矿机或凭证':info?.total?'每份代表整机的 1 / '+html(info.total):'交易矿机对应的链上份额')+'</p><div class="market-price-grid"><div class="price-block"><span>'+(whole?'整机售价':bid?'每份出价':'每份售价')+'</span><strong>'+money(whole?row.price:row.unitPrice,fixed[s][1])+' <small>'+s+'</small></strong></div><div class="market-available"><span>'+(bid?'求购':'可购买')+'</span><strong>'+html(whole?1:(bid?row.remaining:available))+' <small>'+(whole?'台':'份')+'</small></strong></div></div><div class="actions market-card-actions">'+action(caption,command,{id:String(id),...(whole||own?{}:{quantity:'1'})})+'</div>'+rules('挂单详情',dataRow('挂单编号','#'+id)+dataRow(bid?'买方':'卖方',bid?row.buyer:row.seller))+'</article>';
   }
   function groupCard({id,row},b){
-    if(!row.listed)return '';
-    const open=row.state===0n&&row.deadline>b.reader.timestamp, joined=b.paid?.get(String(id))>0n, owner=same(row.initiator,ctx.account);
+    if(!row.listed&&!b.personal)return '';
+    const open=row.state===0n&&row.deadline>b.reader.timestamp, joined=b.paid?.get(String(id))>0n||b.refund>0n, owner=same(row.initiator,ctx.account);
     if(campaignScope==='all'&&!open||campaignScope==='ended'&&open||campaignScope==='created'&&!owner||campaignScope==='joined'&&!joined)return '';
     const name=open?(row.sold===row.parts?'募集满额':'正在募集'):['募集到期','购机中','已发行份额','等待退款','退款完成'][Number(row.state)]||'状态待核对';
     const opts={id:String(id)},controls=[];
     const prefix=b.mode==='firstoGroups'?'firsto.':'campaign.';
     if(open&&row.sold<row.parts)controls.push(action('认购份额',prefix+'join',{...opts,quantity:'1'}));
-    if(open&&joined)controls.push(action('退出募集',prefix+'leave',opts,'secondary'));
+    if(open&&b.paid?.get(String(id))>0n)controls.push(action('退出募集',prefix+'leave',opts,'secondary'));
     if(open&&row.sold===row.parts&&owner)controls.push(action('完成购机',prefix+'complete',opts));
     if(row.state===0n&&!open)controls.push(action('结束拼单',prefix+'end',opts,'secondary'));
     if(row.state===3n)controls.push(action('办理退款',prefix+'refund',opts,'secondary'));
     return '<article class="card mainnet-card campaign-card"><div class="card-top"><span class="tag '+(open?'green':'')+'">'+name+'</span><span class="tag">拼单 #'+html(id)+'</span></div><h3>'+familyName()+' #'+html(row.tokenId)+'</h3><div class="price-block"><span>募集总额</span><strong>'+money(row.price+row.fee,18)+' <small>OKB</small></strong></div><div class="progress"><progress max="'+html(row.parts)+'" value="'+html(row.sold)+'" aria-label="已认购份数"></progress></div><div class="split"><span>已认购 '+html(row.sold)+' / '+html(row.parts)+' 份</span><strong>剩余 '+html(row.parts-row.sold)+' 份</strong></div><div class="actions">'+controls.join('')+'</div>'+rules('拼单详情',dataRow('发起人',row.initiator)+dataRow('募集到期',new Date(Number(row.deadline)*1000).toLocaleString('zh-CN')))+'</article>';
   }
-  function loanCard({id,row,available},b){
+  function loanCard({id,row,available,cutoff,farm},b){
     const offer=b.mode.endsWith('Offer'),token=symbol(row.terms.loanToken);
-    if(!token||!row.status)return '';
+    if(!token||!row.status||token!==loanAsset)return '';
     const isMine=same(loanSide==='borrow'?row.borrower:row.lender,ctx.account),live=row.status===1n&&row.terms.offerExpiry>b.reader.timestamp;
-    if(loanScope==='market'&&(!live||offer!==(loanSide==='borrow'))||loanScope==='mine'&&(!isMine||row.status>2n)||loanScope==='history'&&(!isMine||row.status<=2n)||loanScope==='collateral'&&(!isMine||offer||row.status>3n))return '';
+    if(loanScope==='market'&&(!live||offer!==(loanSide==='borrow'))||loanScope==='mine'&&(!isMine||row.status>(offer?1n:2n))||loanScope==='history'&&(!isMine||row.status<=(offer?1n:2n))||loanScope==='collateral'&&(!isMine||offer||row.status>3n))return '';
     const prefix=b.mode.startsWith('miner')?'rights':b.mode.startsWith('h')?'hloan':'loan';
     const opts={id:String(id),...(prefix==='loan'?{asset:b.mode.startsWith('bem')?'BEM':b.mode.startsWith('fmm')?'FMM':'FAB'}:{})};
     const borrower=same(row.borrower,ctx.account),lender=same(row.lender,ctx.account);
     const controls=[];
-    const use=(title,op,style)=>{const key=prefix+'.'+op;if(ctx.enabledActions?.has(key))controls.push(action(title,key,opts,style));};
+    const use=(title,op,style)=>{const key=prefix+'.'+op;controls.push(action(title,key,opts,style));};
     if(!offer&&row.status===1n&&borrower)use('撤回借款申请','cancel');
     else if(offer&&row.status===1n&&lender)use('撤回出借单','cancelOffer');
     else if(live){
       if(offer)use(lender?'撤回出借单':'抵押并借入',lender?'cancelOffer':'take');
       else use(borrower?'撤回借款申请':'出借并接受条款',borrower?'cancel':'fund');
-    }else if(!offer&&row.status===2n&&borrower)use('偿还借款','repay');
-    else if(!offer&&row.status===3n&&borrower&&(prefix!=='loan'||available>0n))use('领取抵押物',prefix==='loan'?'withdraw':'return');
+    }else if(!offer&&row.status===2n){
+      if(cutoff!=null&&borrower&&cutoff>b.reader.timestamp)use('偿还借款','repay');
+      if(cutoff!=null&&lender&&cutoff<=b.reader.timestamp&&prefix!=='loan')use('领取逾期抵押物','foreclose');
+      if(borrower&&prefix!=='loan'&&row.terms.allowRenewal&&!row.renewed&&row.dueAt>b.reader.timestamp)use('续借','renew','secondary');
+    }
+    else if(!offer&&row.status===3n&&borrower&&available>0n)use('领取抵押物',prefix==='loan'?'withdraw':'return');
+    if(farm&&offer&&prefix!=='loan'&&lender)use(tr('领取 FMM 矿场收益','Collect FMM farm income'),'fundingIncome','secondary');
+    if(!offer&&borrower&&prefix!=='loan'&&[1n,2n].includes(row.status))use(tr('核对抵押收益','Review collateral income'),'income','secondary');
     if(prefix==='loan'&&!offer&&borrower&&opts.asset==='FMM')use('领取抵押收益','farm','secondary');
     const raw=row.repayment||row.terms.repayment;
     const collateral=prefix==='rights'?(row.terms.kind===0n?'整台矿机':'矿机份额'):prefix==='hloan'?'H':money(row.terms.collateralAmount,fixed[opts.asset][1])+' '+(opts.asset==='BEM'?'X-BEM':opts.asset);
-    const returned=prefix==='loan'&&borrower&&!offer&&row.status===3n&&available===0n;
-    return '<article class="hn-card"><div class="hn-tags"><span class="hn-tag '+(live?'green':'')+'">'+(offer?'出借单':'借款单')+'</span><span class="hn-scope">#'+html(id)+'</span></div><h3>'+money(row.terms.principal,fixed[token][1])+' <small>'+token+'</small></h3><div class="hn-p2p-amounts"><span>到期应还（含本期利息）</span><strong>'+money(raw,fixed[token][1])+' '+token+'</strong></div><div class="hn-p2p-order-meta"><span>抵押：'+html(collateral)+(returned?' · 已返还':'')+'</span><span>周期 '+String(row.terms.duration/86400n)+' 天</span></div><div class="hn-actions">'+controls.join('')+'</div></article>';
+    const returned=borrower&&!offer&&row.status===3n&&available===0n;
+    return '<article class="hn-card"><div class="hn-tags"><span class="hn-tag '+(live?'green':'')+'">'+(offer?'出借单':'借款单')+'</span><span class="hn-scope">#'+html(id)+'</span></div><h3>'+money(row.terms.principal,fixed[token][1])+' <small>'+token+'</small></h3><div class="hn-p2p-amounts"><span>到期应还（含本期利息）</span><strong>'+money(raw,fixed[token][1])+' '+token+'</strong></div><div class="hn-p2p-order-meta"><span>抵押：'+html(collateral)+(returned?' · 已返还':'')+'</span><span>周期 '+String(row.terms.duration/86400n)+' 天</span></div>'+(!offer&&row.status===2n?dataRow(tr('到期时间','Due'),new Date(Number(row.dueAt)*1000).toLocaleString(tr('zh-CN','en-GB')))+dataRow(tr('宽限期结束','Grace period ends'),cutoff?new Date(Number(cutoff)*1000).toLocaleString(tr('zh-CN','en-GB')):'—'):'')+'<div class="hn-actions">'+controls.join('')+'</div></article>';
   }
   function paintBatch(){
+    if(personal())return;
     const b=batch, rows=byId('feed-rows');
     if(!b||!rows||!b.isCurrent()||b.page!==ctx.page||b.family!==ctx.family||byId('feed-mode').value!==b.mode)return;
     const custom={market:marketCard,campaigns:groupCard,p2p:loanCard}[b.page];if(!custom)return;
     byId('feed-status').textContent='已读取区块 '+b.reader.block+(b.unread?' · '+b.unread+' 条记录待刷新':'');
-    const personal=b.page==='market'&&marketMine||b.page==='campaigns'&&['joined','created'].includes(campaignScope)||b.page==='p2p'&&loanScope!=='market';
-    if(personal&&!ctx.account){rows.innerHTML=empty('连接钱包查看本人记录','',bt('连接钱包','connect','',''));return;}
     const cards=b.rows.map(row=>custom(row,b)).filter(Boolean);
     const uncertain=b.unread||b.extraError;
     if(!cards.length) {
@@ -395,7 +437,9 @@
     if(cmd==='action'){goAction(v,JSON.parse(control.dataset.input||'{}'));return;}
     if(cmd==='menu'){ctx.openMenu?.(v||undefined);return;}
     if(cmd==='connect'){byId('connect')?.click();return;}
+    if(cmd==='more-wallet'){walletState?.more?.();return;}
     if(cmd==='refresh'){
+      window.MWOwner?.reset();
       const b=byId('feed-refresh');if(b&&!getFeed()?.hidden)b.click();
       void readDashboard();return;
     }
@@ -405,10 +449,9 @@
       byId('token-id')?.focus();return;
     }
     if(cmd==='myTab'){if(myTab===v)return;myTab=v;income=false;inventory='';renew();return;}
-    if(cmd==='assetTab'){if(assetTab===v)return;assetTab=v;sharePage=0;renew();return;}
+    if(cmd==='assetTab'){if(assetTab===v)return;assetTab=v;renew();return;}
     if(cmd==='income'){income=!income;inventory='';draw();return;}
     if(cmd==='inventory'){inventory=inventory===v?'':v;draw();return;}
-    if(cmd==='older-wallet'){sharePage=Math.max(0,sharePage+Number(v));renew();return;}
     if(cmd==='loanSide'){loanSide=v;loanScope='market';renew();setMode(defaultLoanMode());return;}
     if(cmd==='loanAsset'){loanAsset=v;renew();return;}
     if(cmd==='loanScope'){loanScope=v;draw();setMode(defaultLoanMode());return;}
@@ -418,8 +461,10 @@
     else return;
     draw();
   }
+  window.addEventListener('mw-owner-ready',()=>{if(ctx){personalJob?.abort();watchWallet();}});
+  window.addEventListener('mineweave-language-change',()=>{if(ctx)draw();});
   document.addEventListener('click',onCommand);
-  document.addEventListener('input',e=>{if(e.target.id==='xd-query'){query=e.target.value.trim();paintBatch();}});
+  document.addEventListener('input',e=>{if(e.target.id==='xd-query'){query=e.target.value.trim();if(personal())showPersonal();else paintBatch();}});
   function getH(){
     myTab='power';income=false;inventory='';
     if(location.hash!=='#my')location.hash='my';
