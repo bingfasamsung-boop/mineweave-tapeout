@@ -39,23 +39,23 @@ Hashrate trading supports buy and sell orders. Rights lending provides agreed re
 00:01:36.772 --> 00:01:46.138
 Automatic lending against FAB, FMM and similar tokens still requires qualified pricing and risk parameters.
 
-00:01:47.128 --> 00:01:57.094
-Event-period additions include native X Layer adapters, atomic Firsto group buys and named hashrate pools, with source and addresses published.
+00:01:47.128 --> 00:01:55.594
+The code and contract addresses for X Layer integration, Firsto group buys and named hashrate pools are public.
 
-00:01:57.284 --> 00:02:07.370
+00:01:55.784 --> 00:02:05.870
 Isolated EVM tests execute deposits, share conversion, trades, loan repayment and redemption, plus refunds and duplicate-purchase rejection.
 
-00:02:07.560 --> 00:02:14.598
+00:02:06.060 --> 00:02:13.098
 These are reproducible tests, not customer mainnet trades or an independent security audit.
 
-00:02:15.588 --> 00:02:24.714
+00:02:14.088 --> 00:02:23.214
 Our first users are mining communities and group-buy organizers, reached through holders, Firsto discovery and community partnerships.
 
-00:02:24.904 --> 00:02:34.630
+00:02:23.404 --> 00:02:33.130
 Successful purchases generate a service fee; share and hashrate management bring repeat use. We do not invent traction or revenue.
 
-00:02:35.620 --> 00:02:40.690
+00:02:34.120 --> 00:02:39.190
 MineWeave connects whole-miner supply to community ownership.
 
-00:02:40.880 --> 00:02:46.910
+00:02:39.380 --> 00:02:45.410
 Explore the live app, this demo, the source and on-chain evidence.
