@@ -1,8 +1,8 @@
 {
-  "name": "mineweave-tapeout-accelerate",
+  "name": "mineweave",
   "version": "1.0.0",
   "private": true,
-  "description": "Fractional mining ownership for the TapeOut ecosystem on X Layer",
+  "description": "MineWeave | Group purchases, mining shares and hashrate on BSC and X Layer",
   "engines": {
     "node": ">=20"
   },
